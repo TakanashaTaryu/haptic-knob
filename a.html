@@ -1,0 +1,3074 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accelerated TOTP Simulation &amp; Machine Learning Prediction Laboratory</title>
+  <!-- Optional TensorFlow.js CDN; application automatically falls back to native JS engine if unavailable -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+  <style>
+    :root {
+      --bg-app: #0b111e;
+      --bg-panel: #111a2e;
+      --bg-panel-alt: #16223b;
+      --bg-input: #0c1424;
+      --border: #243454;
+      --border-focus: #38bdf8;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+      --accent-purple: #c084fc;
+      --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius: 10px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top right, #13203b 0%, var(--bg-app) 55%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 60px;
+    }
+
+    /* Header & Warning Banner */
+    header.lab-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .title-block h1 {
+      margin: 0 0 6px;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+
+    .title-block p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+    }
+
+    .badge.warn {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--accent-amber);
+    }
+
+    .badge.cyan {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: var(--accent-cyan);
+    }
+
+    .badge.emerald {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: var(--accent-emerald);
+    }
+
+    .banner-warning {
+      background: linear-gradient(90deg, rgba(251, 113, 133, 0.12), rgba(251, 191, 36, 0.10));
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      border-left: 4px solid var(--accent-amber);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 22px;
+      font-size: 0.88rem;
+      color: #fde68a;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .banner-warning strong { color: #fef08a; }
+
+    /* Navigation Tabs / Quick Jump */
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 26px 0 12px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+
+    /* Grid & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .grid-equal-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .grid-ml {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1100px) {
+      .grid-2, .grid-ml, .grid-equal-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(36, 52, 84, 0.7);
+    }
+
+    .card-header h3 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .subtext {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      font-family: var(--font-mono);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--border-focus);
+    }
+
+    input:disabled, select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+    }
+
+    .split-inputs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-panel-alt);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      background: #1c2c4c;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    button.success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #34d399;
+      color: #042f2e;
+    }
+
+    button.warning {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: var(--accent-amber);
+    }
+
+    button.danger {
+      background: rgba(251, 113, 133, 0.14);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: var(--accent-rose);
+    }
+
+    button.sm {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Telemetry KPIs */
+    .otp-spotlight {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: linear-gradient(135deg, #0e192e, #152544);
+      border: 1px solid #2b416c;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+    }
+
+    .otp-code {
+      font-family: var(--font-mono);
+      font-size: 2.1rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--accent-cyan);
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .kpi-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      word-break: break-all;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin: 10px 0 14px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-family: var(--font-mono);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-indigo));
+      transition: width 0.12s linear;
+    }
+
+    /* Charts & Tables */
+    .canvas-box {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 12px;
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-input);
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+      font-family: var(--font-mono);
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(36, 52, 84, 0.65);
+      white-space: nowrap;
+    }
+
+    th {
+      background: #10192c;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+
+    /* Isolation & Feature Architecture */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .arch-flow { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .arch-node {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .arch-node h4 {
+      margin: 0 0 6px;
+      font-size: 0.84rem;
+      color: var(--accent-cyan);
+    }
+
+    .arch-node p {
+      margin: 0;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(129, 140, 248, 0.12);
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      color: #c7d2fe;
+    }
+
+    /* Alerts & Diagnostics */
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .alert.visible { display: block; }
+    .alert.error {
+      background: rgba(251, 113, 133, 0.12);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+    .alert.info {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .alert.success {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .diagnostic-box {
+      background: linear-gradient(135deg, rgba(17, 26, 46, 0.95), rgba(22, 34, 59, 0.95));
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent-indigo);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+    }
+    .status-dot.running { background: var(--accent-emerald); box-shadow: 0 0 8px var(--accent-emerald); }
+    .status-dot.paused { background: var(--accent-amber); }
+    .status-dot.stopped { background: var(--accent-rose); }
+
+    .mono { font-family: var(--font-mono); }
+    .text-emerald { color: var(--accent-emerald); }
+    .text-amber { color: var(--accent-amber); }
+    .text-rose { color: var(--accent-rose); }
+    .text-cyan { color: var(--accent-cyan); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="lab-header">
+      <div class="title-block">
+        <h1>Accelerated TOTP Simulation &amp; Machine Learning Prediction Laboratory</h1>
+        <p>Monotonic accelerated virtual-clock HMAC-OTP generator paired with causal time-series baselines, Logistic Regression, and Multi-Layer Perceptron evaluation.</p>
+      </div>
+      <div class="badge-row">
+        <span class="badge warn">Experimental Accelerated TOTP (Non-RFC 6238)</span>
+        <span class="badge cyan" id="computeBackendBadge">Compute Backend: Detecting...</span>
+        <span class="badge emerald" id="cryptoBackendBadge">Crypto: Detecting...</span>
+      </div>
+    </header>
+
+    <div class="banner-warning">
+      <div>
+        <strong>SECURITY &amp; SCIENTIFIC NOTICE:</strong> This laboratory uses a simulated accelerated clock and is <strong>NOT RFC 6238-compatible</strong> for real-world authentication. <strong>Never enter real 2FA/TOTP secret keys.</strong> A public demonstration secret is loaded by default.
+      </div>
+      <div class="mono" style="font-size: 0.78rem;">Clock Source: Monotonic performance.now() × Acceleration</div>
+    </div>
+
+    <!-- SECTION 1: ACCELERATED TIME ENGINE & SIMULATION -->
+    <div class="section-title">
+      <h2><span class="section-num">1</span> Accelerated Time Engine &amp; Dynamic Simulation Controls</h2>
+      <span class="badge" id="simStatusBadge"><span class="status-dot" id="simStatusDot"></span> <span id="simStatusText">Idle</span></span>
+    </div>
+
+    <div class="grid-2">
+      <!-- Left: Simulation Configuration -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Simulation &amp; Engine Configuration</h3>
+          <span class="subtext">Lock-protected during active run</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="samplingIntervalInput">Sampling Interval (ms)</label>
+            <input type="number" id="samplingIntervalInput" value="10" min="5" max="5000" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="accelInput">Acceleration Multiplier (×)</label>
+            <input type="number" id="accelInput" value="100" min="1" max="100000" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="simPeriodInput">Simulated TOTP Period (s)</label>
+            <input type="number" id="simPeriodInput" value="5" min="1" max="3600" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="expDurationInput">Real Duration Limit (min)</label>
+            <input type="number" id="expDurationInput" value="5" min="0.05" max="120" step="0.05" />
+          </div>
+          <div class="form-group">
+            <label for="datasetCapInput">Target Dataset Size (counters)</label>
+            <input type="number" id="datasetCapInput" value="1500" min="50" max="20000" step="50" />
+          </div>
+          <div class="form-group">
+            <label for="historyWindowInput">Rolling History Window (W)</label>
+            <input type="number" id="historyWindowInput" value="5" min="1" max="20" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="hmacAlgoInput">HMAC Algorithm</label>
+            <select id="hmacAlgoInput">
+              <option value="SHA-1" selected>HMAC-SHA-1</option>
+              <option value="SHA-256">HMAC-SHA-256</option>
+              <option value="SHA-512">HMAC-SHA-512</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="otpDigitsInput">OTP Digit Count</label>
+            <select id="otpDigitsInput">
+              <option value="6" selected>6 Digits (10⁶ space)</option>
+              <option value="8">8 Digits (10⁸ space)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="secretInput">
+              <span>Demonstration Secret Key (Base32)</span>
+              <span class="text-amber" style="font-size: 0.72rem;">Public Demo Only</span>
+            </label>
+            <div class="input-with-btn">
+              <input type="text" id="secretInput" value="JBSWY3DPEHPK3PXP" placeholder="Base32 Secret Key" />
+              <button type="button" class="sm" id="genSecretBtn" title="Generate Random Demonstration Base32 Secret">Random Demo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="primary" id="startSimBtn">Start Simulation</button>
+          <button type="button" class="warning" id="pauseSimBtn" disabled>Pause</button>
+          <button type="button" class="danger" id="stopSimBtn" disabled>Stop</button>
+          <button type="button" id="resetSimBtn">Reset</button>
+        </div>
+
+        <div class="btn-row" style="margin-top: 8px;">
+          <button type="button" class="sm" id="exportCsvBtn" disabled>Export CSV</button>
+          <button type="button" class="sm" id="exportJsonBtn" disabled>Export JSON</button>
+        </div>
+
+        <div id="simAlert" class="alert"></div>
+
+        <div style="margin-top: 14px; font-size: 0.78rem; color: var(--text-muted); background: var(--bg-input); padding: 10px; border-radius: 7px; border: 1px solid var(--border);">
+          <div class="mono" style="color: var(--accent-cyan); margin-bottom: 4px;">Simulated Clock Equations:</div>
+          <div class="mono">simulatedElapsed = realElapsed × accelerationFactor</div>
+          <div class="mono">simulatedTimestamp = startTimestamp + simulatedElapsed</div>
+          <div class="mono">timeCounter = floor(simulatedTimestamp / simulatedPeriod)</div>
+          <div style="margin-top: 5px; color: var(--text-dim);">One record is collected per distinct counter. Repeated samples within the same counter do not duplicate dataset rows.</div>
+        </div>
+      </div>
+
+      <!-- Right: Live Telemetry & Stream -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Live Accelerated Clock Telemetry</h3>
+          <span class="subtext mono" id="simRateNote">Expected ~20.0 new counters/sec at default</span>
+        </div>
+
+        <div class="otp-spotlight">
+          <div>
+            <div class="kpi-label">Current Generated OTP (Counter <span id="spotCounter">—</span>)</div>
+            <div class="otp-code" id="currentOtpDisplay">------</div>
+          </div>
+          <div style="text-align: right;">
+            <div class="kpi-label">Simulated Timestamp</div>
+            <div class="mono" id="simTimestampDisplay" style="font-size: 0.88rem; color: #f1f5f9;">—</div>
+            <div class="mono" id="simUnixDisplay" style="font-size: 0.76rem; color: var(--text-muted);">Epoch: —</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Real Elapsed</div>
+            <div class="kpi-val" id="realElapsedDisplay">0.00 s</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Simulated Elapsed</div>
+            <div class="kpi-val" id="simElapsedDisplay">0.00 s</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Current Counter</div>
+            <div class="kpi-val" id="currentCounterDisplay">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Generation Rate</div>
+            <div class="kpi-val" id="genRateDisplay">0.0 /s</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Total Generated OTPs</div>
+            <div class="kpi-val" id="totalOtpsDisplay">0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Unique OTP Count</div>
+            <div class="kpi-val" id="uniqueOtpsDisplay">0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Clock Ticks Sampled</div>
+            <div class="kpi-val" id="ticksSampledDisplay">0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Avg Counter Diff</div>
+            <div class="kpi-val" id="avgCounterDiffDisplay">—</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span id="progressLabel">Simulation Progress</span>
+            <span id="progressPct">0.0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="simProgressBar"></div>
+          </div>
+        </div>
+
+        <div class="canvas-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="subtext">Recent Normalized OTP Sequence (0.0 – 1.0) &amp; Digit Distribution Uniformity</span>
+            <span class="subtext mono" id="chiSquareNote">Digit χ²: —</span>
+          </div>
+          <canvas id="telemetryCanvas" height="150"></canvas>
+        </div>
+
+        <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Counter</th>
+                <th>Δ Counter</th>
+                <th>Simulated Time</th>
+                <th>OTP</th>
+                <th>Prev OTP</th>
+                <th>History Window (Latest 3)</th>
+              </tr>
+            </thead>
+            <tbody id="datasetPreviewBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-dim);">Start simulation to generate accelerated TOTP records.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: DATASET COLLECTION, ISOLATION & FEATURE ENGINEERING -->
+    <div class="section-title">
+      <h2><span class="section-num">2</span> Causal Feature Engineering, Chronological Split &amp; Component Isolation</h2>
+      <span class="subtext">Zero Data Leakage Architecture</span>
+    </div>
+
+    <div class="card">
+      <div class="grid-equal-2">
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 0.95rem;">Logical Isolation Boundary</h3>
+          <p class="subtext" style="margin: 0 0 10px;">
+            The secret key never leaves the Generator module. Feature extraction and ML models receive strictly causal historical observations collected before target counter <span class="mono">c_t</span>.
+          </p>
+          <div class="arch-flow">
+            <div class="arch-node">
+              <h4>1. Generator</h4>
+              <p>Holds Base32 secret &amp; computes HMAC-OTP per distinct simulated counter.</p>
+            </div>
+            <div class="arch-node">
+              <h4>2. Dataset Store</h4>
+              <p>Stores counter, timestamp, OTP, diffs &amp; history. Secret key excluded.</p>
+            </div>
+            <div class="arch-node">
+              <h4>3. Feature &amp; ML</h4>
+              <p>Sees only <span class="mono">t-W..t-1</span> features standardized using train stats only.</p>
+            </div>
+            <div class="arch-node">
+              <h4>4. Evaluator</h4>
+              <p>Collects model predictions before revealing target <span class="mono">OTP_t</span>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 0.95rem;">Chronological Partitioning &amp; Feature Schema</h3>
+          <div class="form-grid" style="margin-bottom: 10px;">
+            <div class="form-group full">
+              <label>Chronological Split % (Train / Validation / Test — Never Shuffled Across Splits)</label>
+              <div class="split-inputs">
+                <div>
+                  <input type="number" id="splitTrainInput" value="70" min="20" max="90" step="1" />
+                  <span class="subtext">Train %</span>
+                </div>
+                <div>
+                  <input type="number" id="splitValInput" value="15" min="5" max="50" step="1" />
+                  <span class="subtext">Validation %</span>
+                </div>
+                <div>
+                  <input type="number" id="splitTestInput" value="15" min="5" max="50" step="1" />
+                  <span class="subtext">Test %</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="subtext" id="splitSummaryLine">Windowed samples available: <span class="mono text-cyan">0</span> (Train: 0 | Val: 0 | Test: 0)</div>
+          <div class="tag-list">
+            <span class="tag">prev_otp_norm[1..W]</span>
+            <span class="tag">prev_digits_norm[1..min(W,3)]</span>
+            <span class="tag">hist_otp_diff[1..W-1]</span>
+            <span class="tag">counter_diff_lags</span>
+            <span class="tag">sin/cos(counter mod 10,60,100)</span>
+            <span class="tag">causal_prev_pred_error</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: ML TRAINING & EVALUATION DASHBOARD -->
+    <div class="section-title">
+      <h2><span class="section-num">3</span> Machine Learning Training &amp; Evaluation Dashboard</h2>
+      <span class="subtext">Retrain freely with new architectures without regenerating dataset</span>
+    </div>
+
+    <div class="grid-ml">
+      <!-- Left: ML Controls -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Model &amp; Hyperparameters</h3>
+          <span class="subtext" id="mlReadyBadge">Waiting for samples</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="modelSelectInput">Model / Evaluation Suite</label>
+            <select id="modelSelectInput">
+              <option value="all" selected>All 5 Models (3 Baselines + LogReg + MLP)</option>
+              <option value="mlp">Multi-Layer Perceptron (MLP) + Baselines</option>
+              <option value="logreg">Logistic Regression + Baselines</option>
+              <option value="baselines">Baselines Only (Random, Last-Value, Frequency)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="mlpArchInput">MLP Hidden Layers (comma-separated neurons)</label>
+            <input type="text" id="mlpArchInput" value="64, 32" placeholder="e.g. 64, 32 or 128, 64, 32" />
+          </div>
+          <div class="form-group">
+            <label for="learningRateInput">Learning Rate</label>
+            <input type="number" id="learningRateInput" value="0.005" min="0.0001" max="0.5" step="0.0005" />
+          </div>
+          <div class="form-group">
+            <label for="batchSizeInput">Batch Size</label>
+            <input type="number" id="batchSizeInput" value="32" min="4" max="512" step="4" />
+          </div>
+          <div class="form-group">
+            <label for="epochsInput">Training Epochs</label>
+            <input type="number" id="epochsInput" value="25" min="1" max="300" step="1" />
+          </div>
+          <div class="form-group">
+            <label for="enginePrefInput">Neural Compute Engine</label>
+            <select id="enginePrefInput">
+              <option value="auto" selected>Auto (TF.js if loaded, else Native JS)</option>
+              <option value="native">Native JS (Float64 Mini-Batch Adam)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="success" id="trainBtn">Train &amp; Evaluate Models</button>
+          <button type="button" class="danger" id="abortTrainBtn" disabled>Stop Training</button>
+        </div>
+
+        <div id="mlAlert" class="alert"></div>
+
+        <div class="kpi-grid" style="grid-template-columns: 1fr 1fr; margin-top: 14px;">
+          <div class="kpi-box">
+            <div class="kpi-label">Active Model / Epoch</div>
+            <div class="kpi-val" id="mlEpochDisplay">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Training Duration</div>
+            <div class="kpi-val" id="mlDurationDisplay">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Train / Val / Test Size</div>
+            <div class="kpi-val" id="mlSplitCountsDisplay">0 / 0 / 0</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Feature Vector Dim</div>
+            <div class="kpi-val" id="mlFeatureDimDisplay">—</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap" style="margin-bottom: 4px;">
+          <div class="progress-meta">
+            <span id="mlProgressLabel">Training Progress</span>
+            <span id="mlProgressPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="mlProgressBar" style="background: linear-gradient(90deg, var(--accent-emerald), var(--accent-cyan));"></div>
+          </div>
+        </div>
+
+        <div style="margin-top: 10px; font-size: 0.77rem; color: var(--text-muted);">
+          <strong>Output Head Architecture:</strong> Multi-head per-digit softmax (<span class="mono">D × 10</span> classes). Random chance per-digit cross-entropy is <span class="mono">ln(10) ≈ 2.3026</span>; per-digit accuracy is <span class="mono">10.0%</span>; exact 6-digit accuracy is <span class="mono">0.0001%</span>. Top-5 full-OTP candidates are decoded via exact product-probability beam search.
+        </div>
+      </div>
+
+      <!-- Right: Loss Curves, Comparison Chart & Metrics Table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Training Dynamics &amp; Comparative Evaluation</h3>
+          <span class="subtext mono" id="evalSummaryBadge">No evaluation run yet</span>
+        </div>
+
+        <div class="grid-equal-2">
+          <div class="canvas-box" style="margin-top: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span class="subtext">Training vs Validation Loss (Epoch Curve)</span>
+              <span class="subtext mono">Dashed = ln(10) Random</span>
+            </div>
+            <canvas id="lossChartCanvas" height="210"></canvas>
+          </div>
+          <div class="canvas-box" style="margin-top: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span class="subtext">Model Comparison (Test Per-Digit Acc % vs Loss)</span>
+              <span class="subtext mono">All 5 Models</span>
+            </div>
+            <canvas id="comparisonChartCanvas" height="210"></canvas>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Train Loss</th>
+                <th>Val Loss</th>
+                <th>Test Loss</th>
+                <th>Test Exact OTP Acc</th>
+                <th>Train / Val / Test Per-Digit Acc</th>
+                <th>Test Top-5 OTP Acc</th>
+              </tr>
+            </thead>
+            <tbody id="evalTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-dim);">Collect at least 40 distinct counters and click "Train &amp; Evaluate Models".</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Causal Prediction Inspector -->
+        <div style="margin-top: 16px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px;">
+            <h4 style="margin: 0; font-size: 0.9rem;">Pre-Reveal Causal Test Prediction Inspector</h4>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <label for="inspectIndexInput" style="margin: 0;">Test Sample Index:</label>
+              <input type="number" id="inspectIndexInput" value="0" min="0" max="0" style="width: 90px; padding: 5px 8px;" disabled />
+              <button type="button" class="sm" id="inspectBtn" disabled>Inspect Causal Step</button>
+            </div>
+          </div>
+          <div id="inspectorOutput" class="subtext" style="background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: var(--font-mono); font-size: 0.78rem;">
+            Run evaluation to inspect individual test predictions made strictly before revealing target OTPs.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 4: SCIENTIFIC INTEGRITY & DIAGNOSTICS -->
+    <div class="section-title">
+      <h2><span class="section-num">4</span> Scientific Integrity &amp; Automated Generalization Diagnosis</h2>
+      <span class="subtext">Cryptographic Pseudorandomness vs Memorization</span>
+    </div>
+
+    <div class="diagnostic-box">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;">
+        <h3 style="margin: 0; font-size: 0.98rem;">Automated Scientific Verdict</h3>
+        <span class="badge cyan" id="verdictBadge">Awaiting Evaluation</span>
+      </div>
+      <p id="verdictText" style="margin: 0 0 12px; font-size: 0.88rem; color: var(--text-main);">
+        Run a simulation and evaluate the 5 models to automatically diagnose whether observed behavior aligns with cryptographic pseudorandomness, training-set memorization, or unexpected generalization.
+      </p>
+
+      <div class="grid-equal-2" style="gap: 14px; font-size: 0.81rem; color: var(--text-muted);">
+        <div style="background: rgba(12, 20, 36, 0.7); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #f1f5f9;">Interpreting Results Correctly</strong>
+          <ul style="margin: 6px 0 0; padding-left: 18px;">
+            <li><strong>Statistically Random Output:</strong> Test per-digit accuracy stays near <span class="mono">10%</span> and test cross-entropy stays near <span class="mono">ln(10) ≈ 2.3026</span> across all models.</li>
+            <li><strong>Memorization (Overfitting):</strong> Training loss drops well below <span class="mono">2.3026</span> or training accuracy rises above <span class="mono">10%</span> while validation/test performance degrades or stays at random baseline.</li>
+            <li><strong>Generalization:</strong> Unseen test accuracy consistently exceeds random and naive baselines with statistical margin.</li>
+          </ul>
+        </div>
+        <div style="background: rgba(12, 20, 36, 0.7); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+          <strong style="color: #f1f5f9;">Experimental Limitations</strong>
+          <ul style="margin: 6px 0 0; padding-left: 18px;">
+            <li><strong>Secret Key Non-Recoverability:</strong> Even if a model achieves high training accuracy by memorizing counter-OTP pairs, it has <em>not</em> learned the HMAC secret key.</li>
+            <li><strong>Non-RFC 6238 Clock:</strong> Accelerated time and configurable simulated periods intentionally diverge from standard 30-second UTC wall-clock TOTP.</li>
+            <li><strong>Browser Compute Constraints:</strong> Multi-digit softmax decomposes a <span class="mono">10^D</span> space into <span class="mono">D × 10</span> digit heads; exact full-OTP chance accuracy is <span class="mono">10^-D</span>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+       * 1. CRYPTOGRAPHIC & BASE32 UTILITIES (ISOLATED GENERATOR ENGINE)
+       *    Web Crypto API primary + Verified Pure-JS SHA-1/256/512 HMAC Fallback
+       * ========================================================================= */
+
+      const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+      function decodeBase32(input) {
+        if (typeof input !== 'string') throw new Error('Secret must be a string.');
+        const cleaned = input.toUpperCase().replace(/[\s\-=]+$/g, '').replace(/[\s\-]/g, '');
+        if (cleaned.length === 0) throw new Error('Base32 secret key cannot be empty.');
+        for (let i = 0; i < cleaned.length; i++) {
+          if (BASE32_ALPHABET.indexOf(cleaned[i]) === -1) {
+            throw new Error(`Invalid Base32 character "${cleaned[i]}". Allowed: A-Z, 2-7.`);
+          }
+        }
+        let bits = 0;
+        let value = 0;
+        const out = [];
+        for (let i = 0; i < cleaned.length; i++) {
+          value = (value << 5) | BASE32_ALPHABET.indexOf(cleaned[i]);
+          bits += 5;
+          if (bits >= 8) {
+            out.push((value >>> (bits - 8)) & 0xff);
+            bits -= 8;
+          }
+        }
+        if (out.length === 0) throw new Error('Base32 secret decodes to zero bytes.');
+        return new Uint8Array(out);
+      }
+
+      function generateRandomBase32(length = 16) {
+        const bytes = new Uint8Array(length);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        let s = '';
+        for (let i = 0; i < length; i++) s += BASE32_ALPHABET[bytes[i] % 32];
+        return s;
+      }
+
+      // Pure-JS Hash Fallbacks (SHA-1, SHA-256, SHA-512)
+      const PureCrypto = (() => {
+        function rotr32(n, x) { return (x >>> n) | (x << (32 - n)); }
+        function rotl32(n, x) { return (x << n) | (x >>> (32 - n)); }
+
+        function sha1(msg) {
+          const ml = msg.length;
+          const totalLen = Math.ceil((ml + 9) / 64) * 64;
+          const buf = new Uint8Array(totalLen);
+          buf.set(msg);
+          buf[ml] = 0x80;
+          const dv = new DataView(buf.buffer);
+          const bitLenHi = Math.floor((ml * 8) / 0x100000000);
+          const bitLenLo = (ml * 8) >>> 0;
+          dv.setUint32(totalLen - 8, bitLenHi, false);
+          dv.setUint32(totalLen - 4, bitLenLo, false);
+
+          let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+          const w = new Uint32Array(80);
+          for (let i = 0; i < totalLen; i += 64) {
+            for (let j = 0; j < 16; j++) w[j] = dv.getUint32(i + j * 4, false);
+            for (let j = 16; j < 80; j++) w[j] = rotl32(1, w[j - 3] ^ w[j - 8] ^ w[j - 14] ^ w[j - 16]);
+            let a = h0, b = h1, c = h2, d = h3, e = h4;
+            for (let j = 0; j < 80; j++) {
+              let f, k;
+              if (j < 20) { f = (b & c) | ((~b) & d); k = 0x5A827999; }
+              else if (j < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+              else if (j < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+              else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+              const temp = (rotl32(5, a) + f + e + k + w[j]) >>> 0;
+              e = d; d = c; c = rotl32(30, b); b = a; a = temp;
+            }
+            h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+          }
+          const out = new Uint8Array(20);
+          const odv = new DataView(out.buffer);
+          odv.setUint32(0, h0, false); odv.setUint32(4, h1, false); odv.setUint32(8, h2, false);
+          odv.setUint32(12, h3, false); odv.setUint32(16, h4, false);
+          return out;
+        }
+
+        const K256 = new Uint32Array([
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+        ]);
+
+        function sha256(msg) {
+          const ml = msg.length;
+          const totalLen = Math.ceil((ml + 9) / 64) * 64;
+          const buf = new Uint8Array(totalLen);
+          buf.set(msg);
+          buf[ml] = 0x80;
+          const dv = new DataView(buf.buffer);
+          dv.setUint32(totalLen - 8, Math.floor((ml * 8) / 0x100000000), false);
+          dv.setUint32(totalLen - 4, (ml * 8) >>> 0, false);
+
+          let h = new Uint32Array([
+            0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+          ]);
+          const w = new Uint32Array(64);
+          for (let i = 0; i < totalLen; i += 64) {
+            for (let j = 0; j < 16; j++) w[j] = dv.getUint32(i + j * 4, false);
+            for (let j = 16; j < 64; j++) {
+              const s0 = rotr32(7, w[j - 15]) ^ rotr32(18, w[j - 15]) ^ (w[j - 15] >>> 3);
+              const s1 = rotr32(17, w[j - 2]) ^ rotr32(19, w[j - 2]) ^ (w[j - 2] >>> 10);
+              w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+            }
+            let [a, b, c, d, e, f, g, hh] = h;
+            for (let j = 0; j < 64; j++) {
+              const S1 = rotr32(6, e) ^ rotr32(11, e) ^ rotr32(25, e);
+              const ch = (e & f) ^ ((~e) & g);
+              const temp1 = (hh + S1 + ch + K256[j] + w[j]) >>> 0;
+              const S0 = rotr32(2, a) ^ rotr32(13, a) ^ rotr32(22, a);
+              const maj = (a & b) ^ (a & c) ^ (b & c);
+              const temp2 = (S0 + maj) >>> 0;
+              hh = g; g = f; f = e; e = (d + temp1) >>> 0;
+              d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+            }
+            h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+            h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+          }
+          const out = new Uint8Array(32);
+          const odv = new DataView(out.buffer);
+          for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i], false);
+          return out;
+        }
+
+        const M64 = 0xffffffffffffffffn;
+        const K512 = [
+          0x428a2f98d728ae22n,0x7137449123ef65cdn,0xb5c0fbcfec4d3b2fn,0xe9b5dba58189dbbcn,
+          0x3956c25bf348b538n,0x59f111f1b605d019n,0x923f82a4af194f9bn,0xab1c5ed5da6d8118n,
+          0xd807aa98a3030242n,0x12835b0145706fben,0x243185be4ee4b28cn,0x550c7dc3d5ffb4e2n,
+          0x72be5d74f27b896fn,0x80deb1fe3b1696b1n,0x9bdc06a725c71235n,0xc19bf174cf692694n,
+          0xe49b69c19ef14ad2n,0xefbe4786384f25e3n,0x0fc19dc68b8cd5b5n,0x240ca1cc77ac9c65n,
+          0x2de92c6f592b0275n,0x4a7484aa6ea6e483n,0x5cb0a9dcbd41fbd4n,0x76f988da831153b5n,
+          0x983e5152ee66dfabn,0xa831c66d2db43210n,0xb00327c898fb213fn,0xbf597fc7beef0ee4n,
+          0xc6e00bf33da88fc2n,0xd5a79147930aa725n,0x06ca6351e003826fn,0x142929670a0e6e70n,
+          0x27b70a8546d22ffcn,0x2e1b21385c26c926n,0x4d2c6dfc5ac42aedn,0x53380d139d95b3dfn,
+          0x650a73548baf63den,0x766a0abb3c77b2a8n,0x81c2c92e47edaee6n,0x92722c851482353bn,
+          0xa2bfe8a14cf10364n,0xa81a664bc24b8b70n,0xc24b8b70d0f89791n,0xc76c51a30654be30n,
+          0xd192e819d6ef5218n,0xd69906245565a910n,0xf40e35855771202an,0x106aa07032bbd1b8n,
+          0x19a4c116b8d2d0c8n,0x1e376c085141ab53n,0x2748774cdf8eeb99n,0x34b0bcb5e19b48a8n,
+          0x391c0cb3c5c95a63n,0x4ed8aa4ae3418acbn,0x5b9cca4f7763e373n,0x682e6ff3d6b2b8a3n,
+          0x748f82ee5defb2fcn,0x78a5636f43172f60n,0x84c87814a1f0ab72n,0x8cc702081a6439ecn,
+          0x90befffa23631e28n,0xa4506cebde82bde9n,0xbef9a3f7b2c67915n,0xc67178f2e372532bn,
+          0xca273eceea26619cn,0xd186b8c721c0c207n,0xeada7dd6cde0eb1en,0xf57d4f7fee6ed178n,
+          0x06f067aa72176fban,0x0a637dc5a2c898a6n,0x113f9804bef90daen,0x1b710b35131c471bn,
+          0x28db77f523047d84n,0x32caab7b40c72493n,0x3c9ebe0a15c9bebcn,0x431d67c49c100d4cn,
+          0x4cc5d4becb3e42b6n,0x597f299cfc657e2an,0x5fcb6fab3ad6faecn,0x6c44198c4a475817n
+        ];
+        function rotr64(n, x) { return ((x >> BigInt(n)) | (x << BigInt(64 - n))) & M64; }
+
+        function sha512(msg) {
+          const ml = msg.length;
+          const totalLen = Math.ceil((ml + 17) / 128) * 128;
+          const buf = new Uint8Array(totalLen);
+          buf.set(msg);
+          buf[ml] = 0x80;
+          const dv = new DataView(buf.buffer);
+          dv.setBigUint64(totalLen - 8, BigInt(ml) * 8n, false);
+
+          const h = [
+            0x6a09e667f3bcc908n,0xbb67ae8584caa73bn,0x3c6ef372fe94f82bn,0xa54ff53a5f1d36f1n,
+            0x510e527fade682d1n,0x9b05688c2b3e6c1fn,0x1f83d9abfb41bd6bn,0x5be0cd19137e2179n
+          ];
+          const w = new Array(80);
+          for (let i = 0; i < totalLen; i += 128) {
+            for (let j = 0; j < 16; j++) w[j] = dv.getBigUint64(i + j * 8, false);
+            for (let j = 16; j < 80; j++) {
+              const s0 = rotr64(1, w[j - 15]) ^ rotr64(8, w[j - 15]) ^ (w[j - 15] >> 7n);
+              const s1 = rotr64(19, w[j - 2]) ^ rotr64(61, w[j - 2]) ^ (w[j - 2] >> 6n);
+              w[j] = (w[j - 16] + s0 + w[j - 7] + s1) & M64;
+            }
+            let [a, b, c, d, e, f, g, hh] = h;
+            for (let j = 0; j < 80; j++) {
+              const S1 = rotr64(14, e) ^ rotr64(18, e) ^ rotr64(41, e);
+              const ch = (e & f) ^ ((~e & M64) & g);
+              const temp1 = (hh + S1 + ch + K512[j] + w[j]) & M64;
+              const S0 = rotr64(28, a) ^ rotr64(34, a) ^ rotr64(39, a);
+              const maj = (a & b) ^ (a & c) ^ (b & c);
+              const temp2 = (S0 + maj) & M64;
+              hh = g; g = f; f = e; e = (d + temp1) & M64;
+              d = c; c = b; b = a; a = (temp1 + temp2) & M64;
+            }
+            h[0] = (h[0] + a) & M64; h[1] = (h[1] + b) & M64; h[2] = (h[2] + c) & M64; h[3] = (h[3] + d) & M64;
+            h[4] = (h[4] + e) & M64; h[5] = (h[5] + f) & M64; h[6] = (h[6] + g) & M64; h[7] = (h[7] + hh) & M64;
+          }
+          const out = new Uint8Array(64);
+          const odv = new DataView(out.buffer);
+          for (let i = 0; i < 8; i++) odv.setBigUint64(i * 8, h[i], false);
+          return out;
+        }
+
+        function hmac(algo, keyBytes, msgBytes) {
+          const blockSize = algo === 'SHA-512' ? 128 : 64;
+          const hashFn = algo === 'SHA-1' ? sha1 : (algo === 'SHA-256' ? sha256 : sha512);
+          let k = keyBytes.length > blockSize ? hashFn(keyBytes) : keyBytes;
+          const keyPad = new Uint8Array(blockSize);
+          keyPad.set(k);
+          const oPad = new Uint8Array(blockSize);
+          const iPad = new Uint8Array(blockSize);
+          for (let i = 0; i < blockSize; i++) {
+            oPad[i] = keyPad[i] ^ 0x5c;
+            iPad[i] = keyPad[i] ^ 0x36;
+          }
+          const inner = new Uint8Array(blockSize + msgBytes.length);
+          inner.set(iPad);
+          inner.set(msgBytes, blockSize);
+          const innerHash = hashFn(inner);
+          const outer = new Uint8Array(blockSize + innerHash.length);
+          outer.set(oPad);
+          outer.set(innerHash, blockSize);
+          return hashFn(outer);
+        }
+
+        return { hmac };
+      })();
+
+      // Isolated Secret Generator Engine (encapsulates secret key)
+      const SecretGeneratorEngine = (() => {
+        let keyBytes = null;
+        let cryptoKeyObj = null;
+        let activeAlgo = 'SHA-1';
+        let useWebCrypto = Boolean(window.crypto && window.crypto.subtle);
+
+        async function configure(base32Secret, algorithm) {
+          keyBytes = decodeBase32(base32Secret);
+          activeAlgo = algorithm;
+          cryptoKeyObj = null;
+          if (useWebCrypto) {
+            try {
+              cryptoKeyObj = await window.crypto.subtle.importKey(
+                'raw',
+                keyBytes,
+                { name: 'HMAC', hash: { name: algorithm } },
+                false,
+                ['sign']
+              );
+            } catch (e) {
+              useWebCrypto = false;
+            }
+          }
+          return useWebCrypto;
+        }
+
+        async function generateOTP(counter, digits) {
+          if (!keyBytes) throw new Error('Generator not configured.');
+          const counterBytes = new Uint8Array(8);
+          const dv = new DataView(counterBytes.buffer);
+          const hi = Math.floor(counter / 0x100000000);
+          const lo = counter >>> 0;
+          dv.setUint32(0, hi, false);
+          dv.setUint32(4, lo, false);
+
+          let mac;
+          if (useWebCrypto && cryptoKeyObj) {
+            const sig = await window.crypto.subtle.sign('HMAC', cryptoKeyObj, counterBytes);
+            mac = new Uint8Array(sig);
+          } else {
+            mac = PureCrypto.hmac(activeAlgo, keyBytes, counterBytes);
+          }
+
+          const offset = mac[mac.length - 1] & 0x0f;
+          const binary =
+            ((mac[offset] & 0x7f) << 24) |
+            ((mac[offset + 1] & 0xff) << 16) |
+            ((mac[offset + 2] & 0xff) << 8) |
+            (mac[offset + 3] & 0xff);
+
+          const mod = Math.pow(10, digits);
+          const codeNum = binary % mod;
+          return {
+            otpStr: String(codeNum).padStart(digits, '0'),
+            otpNum: codeNum
+          };
+        }
+
+        function clear() {
+          keyBytes = null;
+          cryptoKeyObj = null;
+        }
+
+        return { configure, generateOTP, clear, isWebCrypto: () => useWebCrypto };
+      })();
+
+      /* =========================================================================
+       * 2. APPLICATION STATE & SIMULATION ENGINE (MONOTONIC ACCELERATED CLOCK)
+       * ========================================================================= */
+
+      const simState = {
+        status: 'idle', // 'idle' | 'running' | 'paused' | 'stopped' | 'completed'
+        timerId: null,
+        isTicking: false,
+        startTimestampMs: 0,
+        lastPerfNow: 0,
+        accumulatedRealElapsedMs: 0,
+        ticksSampled: 0,
+        lastRecordedCounter: null,
+        config: null,
+        dataset: [],       // Records contain ONLY public observable fields (NO secret key)
+        uniqueOtps: new Set(),
+        digitCounts: new Array(10).fill(0),
+        sumCounterDiff: 0,
+        counterDiffCount: 0
+      };
+
+      const mlState = {
+        isTraining: false,
+        abortRequested: false,
+        results: [],
+        lastLossHistory: [],
+        lastEvalPack: null
+      };
+
+      // DOM Elements
+      const el = (id) => document.getElementById(id);
+
+      const simInputIds = [
+        'samplingIntervalInput', 'accelInput', 'simPeriodInput', 'expDurationInput',
+        'datasetCapInput', 'historyWindowInput', 'hmacAlgoInput', 'otpDigitsInput',
+        'secretInput', 'genSecretBtn'
+      ];
+
+      function showAlert(id, msg, type = 'info') {
+        const box = el(id);
+        box.textContent = msg;
+        box.className = `alert visible ${type}`;
+      }
+
+      function clearAlert(id) {
+        const box = el(id);
+        box.className = 'alert';
+        box.textContent = '';
+      }
+
+      function setSimInputsLocked(locked) {
+        for (const id of simInputIds) el(id).disabled = locked;
+      }
+
+      function readSimConfig() {
+        const samplingIntervalMs = Number(el('samplingIntervalInput').value);
+        const accelerationFactor = Number(el('accelInput').value);
+        const simulatedPeriodSec = Number(el('simPeriodInput').value);
+        const durationMin = Number(el('expDurationInput').value);
+        const targetDatasetSize = Math.floor(Number(el('datasetCapInput').value));
+        const historyWindow = Math.floor(Number(el('historyWindowInput').value));
+        const algorithm = el('hmacAlgoInput').value;
+        const digits = Number(el('otpDigitsInput').value);
+        const secret = el('secretInput').value.trim();
+
+        if (!Number.isFinite(samplingIntervalMs) || samplingIntervalMs < 5) {
+          throw new Error('Sampling interval must be at least 5 ms.');
+        }
+        if (!Number.isFinite(accelerationFactor) || accelerationFactor < 1) {
+          throw new Error('Acceleration multiplier must be >= 1.');
+        }
+        if (!Number.isFinite(simulatedPeriodSec) || simulatedPeriodSec < 1) {
+          throw new Error('Simulated TOTP period must be >= 1 second.');
+        }
+        if (!Number.isFinite(durationMin) || durationMin <= 0) {
+          throw new Error('Experiment duration must be > 0 minutes.');
+        }
+        if (!Number.isFinite(targetDatasetSize) || targetDatasetSize < 50) {
+          throw new Error('Target dataset size must be >= 50 counters.');
+        }
+        if (!Number.isFinite(historyWindow) || historyWindow < 1 || historyWindow > 20) {
+          throw new Error('History window W must be between 1 and 20.');
+        }
+        decodeBase32(secret); // validates Base32 without storing secret outside Generator
+
+        return {
+          samplingIntervalMs,
+          accelerationFactor,
+          simulatedPeriodSec,
+          durationMs: durationMin * 60 * 1000,
+          targetDatasetSize,
+          historyWindow,
+          algorithm,
+          digits,
+          secret
+        };
+      }
+
+      function updateExpectedRateNote() {
+        try {
+          const accel = Number(el('accelInput').value) || 100;
+          const period = Number(el('simPeriodInput').value) || 5;
+          const interval = Number(el('samplingIntervalInput').value) || 10;
+          const maxCountersPerSecReal = Math.min(1000 / interval, accel / period);
+          el('simRateNote').textContent = `Theoretical ceiling: ~${maxCountersPerSecReal.toFixed(1)} new counters/sec`;
+        } catch (_) {}
+      }
+
+      function updateSimStatusBadge(status) {
+        const dot = el('simStatusDot');
+        const txt = el('simStatusText');
+        dot.className = 'status-dot';
+        if (status === 'running') { dot.classList.add('running'); txt.textContent = 'Running (Accelerated)'; }
+        else if (status === 'paused') { dot.classList.add('paused'); txt.textContent = 'Paused'; }
+        else if (status === 'completed') { dot.classList.add('running'); txt.textContent = 'Completed'; }
+        else if (status === 'stopped') { dot.classList.add('stopped'); txt.textContent = 'Stopped'; }
+        else { txt.textContent = 'Idle'; }
+      }
+
+      function computeDigitChiSquare() {
+        const totalDigits = simState.digitCounts.reduce((a, b) => a + b, 0);
+        if (totalDigits < 30) return null;
+        const expected = totalDigits / 10;
+        let chi2 = 0;
+        for (let d = 0; d < 10; d++) {
+          const diff = simState.digitCounts[d] - expected;
+          chi2 += (diff * diff) / expected;
+        }
+        return chi2;
+      }
+
+      function updateTelemetryUI(simulatedTimestampMs, currentCounter) {
+        const realSec = simState.accumulatedRealElapsedMs / 1000;
+        const simSec = (simState.accumulatedRealElapsedMs * simState.config.accelerationFactor) / 1000;
+        const total = simState.dataset.length;
+        const rate = realSec > 0.05 ? total / realSec : 0;
+
+        el('realElapsedDisplay').textContent = `${realSec.toFixed(2)} s`;
+        el('simElapsedDisplay').textContent = `${simSec.toFixed(1)} s`;
+        el('currentCounterDisplay').textContent = currentCounter !== null ? currentCounter.toLocaleString() : '—';
+        el('spotCounter').textContent = currentCounter !== null ? currentCounter : '—';
+        el('totalOtpsDisplay').textContent = total.toLocaleString();
+        el('uniqueOtpsDisplay').textContent = simState.uniqueOtps.size.toLocaleString();
+        el('genRateDisplay').textContent = `${rate.toFixed(1)} /s`;
+        el('ticksSampledDisplay').textContent = simState.ticksSampled.toLocaleString();
+
+        const avgDiff = simState.counterDiffCount > 0 ? (simState.sumCounterDiff / simState.counterDiffCount).toFixed(2) : '—';
+        el('avgCounterDiffDisplay').textContent = avgDiff;
+
+        if (simulatedTimestampMs) {
+          const iso = new Date(simulatedTimestampMs).toISOString().replace('T', ' ').slice(0, 19) + 'Z';
+          el('simTimestampDisplay').textContent = iso;
+          el('simUnixDisplay').textContent = `Sim Epoch: ${(simulatedTimestampMs / 1000).toFixed(2)} s`;
+        }
+
+        const latest = total > 0 ? simState.dataset[total - 1] : null;
+        el('currentOtpDisplay').textContent = latest ? latest.otp : '-'.repeat(simState.config.digits);
+
+        const pctCount = Math.min(100, (total / simState.config.targetDatasetSize) * 100);
+        const pctTime = Math.min(100, (simState.accumulatedRealElapsedMs / simState.config.durationMs) * 100);
+        const pct = Math.max(pctCount, pctTime);
+        el('simProgressBar').style.width = `${pct.toFixed(1)}%`;
+        el('progressPct').textContent = `${pct.toFixed(1)}% (${total}/${simState.config.targetDatasetSize})`;
+
+        const chi2 = computeDigitChiSquare();
+        el('chiSquareNote').textContent = chi2 !== null ? `Digit χ²(df=9): ${chi2.toFixed(2)} (uniform < ~16.9)` : 'Digit χ²: —';
+
+        updateSplitPreview();
+      }
+
+      function renderDatasetPreview() {
+        const tbody = el('datasetPreviewBody');
+        const n = simState.dataset.length;
+        if (n === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-dim);">Start simulation to generate accelerated TOTP records.</td></tr>';
+          return;
+        }
+        const start = Math.max(0, n - 18);
+        let html = '';
+        for (let i = n - 1; i >= start; i--) {
+          const r = simState.dataset[i];
+          const tsStr = new Date(r.simulatedTimestampMs).toISOString().slice(11, 23);
+          const histShort = r.history.slice(-3).join(', ') || '—';
+          html += `<tr>
+            <td>${i + 1}</td>
+            <td>${r.counter}</td>
+            <td>${r.counterDiff === null ? '—' : '+' + r.counterDiff}</td>
+            <td>${tsStr}</td>
+            <td class="text-cyan">${r.otp}</td>
+            <td>${r.prevOtp ?? '—'}</td>
+            <td style="color: var(--text-muted)">[${histShort}]</td>
+          </tr>`;
+        }
+        tbody.innerHTML = html;
+      }
+
+      async function simulationTick() {
+        if (simState.status !== 'running' || simState.isTicking) return;
+        simState.isTicking = true;
+        try {
+          const now = performance.now();
+          const deltaReal = now - simState.lastPerfNow;
+          simState.lastPerfNow = now;
+          simState.accumulatedRealElapsedMs += deltaReal;
+          simState.ticksSampled++;
+
+          const cfg = simState.config;
+          const simElapsedMs = simState.accumulatedRealElapsedMs * cfg.accelerationFactor;
+          const simTimestampMs = simState.startTimestampMs + simElapsedMs;
+          const simPeriodMs = cfg.simulatedPeriodSec * 1000;
+          const timeCounter = Math.floor(simTimestampMs / simPeriodMs);
+
+          // Generate ONLY one target OTP per distinct counter
+          if (simState.lastRecordedCounter === null || timeCounter > simState.lastRecordedCounter) {
+            const { otpStr, otpNum } = await SecretGeneratorEngine.generateOTP(timeCounter, cfg.digits);
+            const n = simState.dataset.length;
+            const prevRecord = n > 0 ? simState.dataset[n - 1] : null;
+            const prevOtp = prevRecord ? prevRecord.otp : null;
+            const prevOtpNum = prevRecord ? prevRecord.otpNum : null;
+            const counterDiff = prevRecord ? (timeCounter - prevRecord.counter) : null;
+
+            const w = cfg.historyWindow;
+            const history = [];
+            const historyNums = [];
+            for (let k = Math.max(0, n - w); k < n; k++) {
+              history.push(simState.dataset[k].otp);
+              historyNums.push(simState.dataset[k].otpNum);
+            }
+
+            const record = {
+              index: n,
+              counter: timeCounter,
+              simulatedTimestampMs: simTimestampMs,
+              otp: otpStr,
+              otpNum,
+              prevOtp,
+              prevOtpNum,
+              history,
+              historyNums,
+              counterDiff,
+              config: {
+                accelerationFactor: cfg.accelerationFactor,
+                simulatedPeriodSec: cfg.simulatedPeriodSec,
+                samplingIntervalMs: cfg.samplingIntervalMs,
+                algorithm: cfg.algorithm,
+                digits: cfg.digits
+              }
+            };
+
+            simState.dataset.push(record);
+            simState.lastRecordedCounter = timeCounter;
+            simState.uniqueOtps.add(otpStr);
+            for (let d = 0; d < otpStr.length; d++) {
+              simState.digitCounts[otpStr.charCodeAt(d) - 48]++;
+            }
+            if (counterDiff !== null) {
+              simState.sumCounterDiff += counterDiff;
+              simState.counterDiffCount++;
+            }
+
+            if (simState.dataset.length <= 25 || simState.dataset.length % 5 === 0) {
+              renderDatasetPreview();
+              drawTelemetryChart();
+            }
+          }
+
+          updateTelemetryUI(simTimestampMs, timeCounter);
+
+          // Check stopping criteria
+          if (
+            simState.dataset.length >= cfg.targetDatasetSize ||
+            simState.accumulatedRealElapsedMs >= cfg.durationMs
+          ) {
+            finishSimulation('completed');
+          }
+        } catch (err) {
+          finishSimulation('stopped');
+          showAlert('simAlert', `Simulation error: ${err.message}`, 'error');
+        } finally {
+          simState.isTicking = false;
+        }
+      }
+
+      function finishSimulation(finalStatus) {
+        if (simState.timerId !== null) {
+          clearInterval(simState.timerId);
+          simState.timerId = null;
+        }
+        simState.status = finalStatus;
+        updateSimStatusBadge(finalStatus);
+        el('startSimBtn').disabled = true;
+        el('pauseSimBtn').disabled = true;
+        el('pauseSimBtn').textContent = 'Pause';
+        el('stopSimBtn').disabled = true;
+        el('exportCsvBtn').disabled = simState.dataset.length === 0;
+        el('exportJsonBtn').disabled = simState.dataset.length === 0;
+        renderDatasetPreview();
+        drawTelemetryChart();
+        updateSplitPreview();
+      }
+
+      async function startSimulation() {
+        clearAlert('simAlert');
+        try {
+          const cfg = readSimConfig();
+          const usedWebCrypto = await SecretGeneratorEngine.configure(cfg.secret, cfg.algorithm);
+          el('cryptoBackendBadge').textContent = usedWebCrypto
+            ? `Crypto: WebCrypto (${cfg.algorithm})`
+            : `Crypto: Pure-JS Fallback (${cfg.algorithm})`;
+
+          simState.config = cfg;
+          simState.dataset = [];
+          simState.uniqueOtps.clear();
+          simState.digitCounts.fill(0);
+          simState.sumCounterDiff = 0;
+          simState.counterDiffCount = 0;
+          simState.ticksSampled = 0;
+          simState.lastRecordedCounter = null;
+
+          // Initialize anchor timestamp ONCE from system clock, then advance strictly via monotonic performance.now()
+          simState.startTimestampMs = Date.now();
+          simState.accumulatedRealElapsedMs = 0;
+          simState.lastPerfNow = performance.now();
+          simState.status = 'running';
+
+          setSimInputsLocked(true);
+          updateSimStatusBadge('running');
+          el('startSimBtn').disabled = true;
+          el('pauseSimBtn').disabled = false;
+          el('pauseSimBtn').textContent = 'Pause';
+          el('stopSimBtn').disabled = false;
+          el('exportCsvBtn').disabled = true;
+          el('exportJsonBtn').disabled = true;
+
+          // Immediate first tick + interval
+          await simulationTick();
+          if (simState.status === 'running') {
+            simState.timerId = setInterval(simulationTick, cfg.samplingIntervalMs);
+          }
+        } catch (err) {
+          showAlert('simAlert', err.message, 'error');
+        }
+      }
+
+      function togglePauseResume() {
+        if (simState.status === 'running') {
+          const now = performance.now();
+          simState.accumulatedRealElapsedMs += (now - simState.lastPerfNow);
+          clearInterval(simState.timerId);
+          simState.timerId = null;
+          simState.status = 'paused';
+          updateSimStatusBadge('paused');
+          el('pauseSimBtn').textContent = 'Resume';
+          el('exportCsvBtn').disabled = simState.dataset.length === 0;
+          el('exportJsonBtn').disabled = simState.dataset.length === 0;
+          renderDatasetPreview();
+          drawTelemetryChart();
+        } else if (simState.status === 'paused') {
+          simState.lastPerfNow = performance.now();
+          simState.status = 'running';
+          updateSimStatusBadge('running');
+          el('pauseSimBtn').textContent = 'Pause';
+          simState.timerId = setInterval(simulationTick, simState.config.samplingIntervalMs);
+        }
+      }
+
+      function resetSimulation() {
+        if (simState.timerId !== null) {
+          clearInterval(simState.timerId);
+          simState.timerId = null;
+        }
+        SecretGeneratorEngine.clear();
+        simState.status = 'idle';
+        simState.dataset = [];
+        simState.uniqueOtps.clear();
+        simState.digitCounts.fill(0);
+        simState.sumCounterDiff = 0;
+        simState.counterDiffCount = 0;
+        simState.ticksSampled = 0;
+        simState.lastRecordedCounter = null;
+        simState.accumulatedRealElapsedMs = 0;
+
+        setSimInputsLocked(false);
+        updateSimStatusBadge('idle');
+        el('startSimBtn').disabled = false;
+        el('pauseSimBtn').disabled = true;
+        el('pauseSimBtn').textContent = 'Pause';
+        el('stopSimBtn').disabled = true;
+        el('exportCsvBtn').disabled = true;
+        el('exportJsonBtn').disabled = true;
+        clearAlert('simAlert');
+
+        el('currentOtpDisplay').textContent = '------';
+        el('spotCounter').textContent = '—';
+        el('simTimestampDisplay').textContent = '—';
+        el('simUnixDisplay').textContent = 'Epoch: —';
+        el('realElapsedDisplay').textContent = '0.00 s';
+        el('simElapsedDisplay').textContent = '0.00 s';
+        el('currentCounterDisplay').textContent = '—';
+        el('genRateDisplay').textContent = '0.0 /s';
+        el('totalOtpsDisplay').textContent = '0';
+        el('uniqueOtpsDisplay').textContent = '0';
+        el('ticksSampledDisplay').textContent = '0';
+        el('avgCounterDiffDisplay').textContent = '—';
+        el('simProgressBar').style.width = '0%';
+        el('progressPct').textContent = '0.0%';
+        el('chiSquareNote').textContent = 'Digit χ²: —';
+
+        renderDatasetPreview();
+        drawTelemetryChart();
+        updateSplitPreview();
+      }
+
+      function exportDataset(format) {
+        if (simState.dataset.length === 0) return;
+        const safeMeta = {
+          disclaimer: 'Experimental accelerated TOTP simulation (non-RFC 6238). Secret key omitted for isolation.',
+          exportedAt: new Date().toISOString(),
+          config: {
+            samplingIntervalMs: simState.config.samplingIntervalMs,
+            accelerationFactor: simState.config.accelerationFactor,
+            simulatedPeriodSec: simState.config.simulatedPeriodSec,
+            algorithm: simState.config.algorithm,
+            digits: simState.config.digits,
+            historyWindow: simState.config.historyWindow
+          },
+          totalRecords: simState.dataset.length,
+          uniqueOtps: simState.uniqueOtps.size
+        };
+
+        let blob, filename;
+        if (format === 'json') {
+          const payload = { metadata: safeMeta, records: simState.dataset };
+          blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          filename = `accelerated_totp_dataset_${Date.now()}.json`;
+        } else {
+          const header = ['index', 'counter', 'counterDiff', 'simulatedTimestampMs', 'otp', 'prevOtp', 'history', 'accelerationFactor', 'simulatedPeriodSec', 'algorithm', 'digits'];
+          const rows = [header.join(',')];
+          for (const r of simState.dataset) {
+            rows.push([
+              r.index,
+              r.counter,
+              r.counterDiff ?? '',
+              r.simulatedTimestampMs.toFixed(2),
+              `"${r.otp}"`,
+              r.prevOtp ? `"${r.prevOtp}"` : '',
+              `"${r.history.join('|')}"`,
+              r.config.accelerationFactor,
+              r.config.simulatedPeriodSec,
+              r.config.algorithm,
+              r.config.digits
+            ].join(','));
+          }
+          blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          filename = `accelerated_totp_dataset_${Date.now()}.csv`;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      /* =========================================================================
+       * 3. CAUSAL FEATURE ENGINEERING & CHRONOLOGICAL SPLITTING (ZERO LEAKAGE)
+       * ========================================================================= */
+
+      function getSplitRatios() {
+        const tr = Number(el('splitTrainInput').value);
+        const va = Number(el('splitValInput').value);
+        const te = Number(el('splitTestInput').value);
+        return { tr, va, te, sum: tr + va + te };
+      }
+
+      function updateSplitPreview() {
+        const w = simState.config ? simState.config.historyWindow : (Number(el('historyWindowInput').value) || 5);
+        const usable = Math.max(0, simState.dataset.length - Math.max(w, 2));
+        const { tr, va, te, sum } = getSplitRatios();
+
+        if (Math.abs(sum - 100) > 0.01) {
+          el('splitSummaryLine').innerHTML = `<span class="text-rose">Split percentages must sum to 100% (currently ${sum}%).</span>`;
+          el('mlReadyBadge').textContent = 'Invalid Split %';
+          return;
+        }
+
+        const nTrain = Math.floor(usable * (tr / 100));
+        const nVal = Math.floor(usable * (va / 100));
+        const nTest = usable - nTrain - nVal;
+
+        el('splitSummaryLine').innerHTML = `Windowed samples available: <span class="mono text-cyan">${usable}</span> (Train: ${nTrain} | Val: ${nVal} | Test: ${nTest})`;
+        el('mlSplitCountsDisplay').textContent = `${nTrain} / ${nVal} / ${nTest}`;
+
+        if (usable >= 30 && nTrain >= 15 && nVal >= 5 && nTest >= 5) {
+          el('mlReadyBadge').textContent = 'Ready for Training';
+          el('mlReadyBadge').className = 'subtext text-emerald';
+        } else {
+          el('mlReadyBadge').textContent = `Need ≥ 35 records (have ${simState.dataset.length})`;
+          el('mlReadyBadge').className = 'subtext text-amber';
+        }
+      }
+
+      /**
+       * Strictly causal feature extraction.
+       * Uses ONLY records 0..t-1 (plus target counter c_t modulo features which are known at query time BEFORE OTP_t is revealed).
+       * Never touches OTP_t in input features.
+       */
+      function buildCausalDataset(records, historyWindow, digits, splitRatios) {
+        const minIndex = Math.max(historyWindow, 2);
+        if (records.length - minIndex < 30) {
+          throw new Error(`Insufficient records (${records.length}). Need at least ${minIndex + 30} distinct counters.`);
+        }
+        if (Math.abs(splitRatios.sum - 100) > 0.01) {
+          throw new Error(`Train/Val/Test split must sum to 100% (currently ${splitRatios.sum}%).`);
+        }
+
+        const space = Math.pow(10, digits);
+        const digitLagCount = Math.min(historyWindow, 3);
+        const samples = [];
+
+        for (let t = minIndex; t < records.length; t++) {
+          const targetRec = records[t];
+          const prevRec = records[t - 1];
+          const prev2Rec = records[t - 2];
+          const feats = [];
+
+          // 1. Previous OTP normalized values (lags 1..W)
+          for (let lag = 1; lag <= historyWindow; lag++) {
+            feats.push(records[t - lag].otpNum / space);
+          }
+
+          // 2. Previous OTP individual digit features (lags 1..min(W,3))
+          for (let lag = 1; lag <= digitLagCount; lag++) {
+            const otpStr = records[t - lag].otp;
+            for (let d = 0; d < digits; d++) {
+              feats.push((otpStr.charCodeAt(d) - 48) / 9.0);
+            }
+          }
+
+          // 3. Historical OTP differences (strictly prior: between t-lag and t-lag-1)
+          for (let lag = 1; lag < historyWindow; lag++) {
+            const diff = (records[t - lag].otpNum - records[t - lag - 1].otpNum) / space;
+            feats.push(diff);
+          }
+
+          // 4. Historical counter differences & query counter gap
+          for (let lag = 1; lag <= Math.min(historyWindow, 3); lag++) {
+            const cDiff = records[t - lag].counterDiff ?? 1;
+            feats.push(Math.min(cDiff, 100) / 10.0);
+          }
+          const queryCounterGap = targetRec.counter - prevRec.counter;
+          feats.push(Math.min(queryCounterGap, 100) / 10.0);
+
+          // 5. Cyclic counter modulo features (known at query counter c_t before OTP_t is revealed)
+          const modPeriods = [10, 60, 100];
+          for (const m of modPeriods) {
+            const angle = (2 * Math.PI * (targetRec.counter % m)) / m;
+            feats.push(Math.sin(angle));
+            feats.push(Math.cos(angle));
+          }
+
+          // 6. Causal previous prediction errors (from t-1 vs t-2 persistence error BEFORE t)
+          const prevNumericErr = (prevRec.otpNum - prev2Rec.otpNum) / space;
+          let prevDigitMatchFrac = 0;
+          for (let d = 0; d < digits; d++) {
+            if (prevRec.otp[d] === prev2Rec.otp[d]) prevDigitMatchFrac += 1;
+          }
+          prevDigitMatchFrac /= digits;
+          feats.push(prevNumericErr);
+          feats.push(1.0 - prevDigitMatchFrac);
+
+          // Target digits (held out for evaluator)
+          const targetDigits = new Int32Array(digits);
+          for (let d = 0; d < digits; d++) {
+            targetDigits[d] = targetRec.otp.charCodeAt(d) - 48;
+          }
+
+          samples.push({
+            recordIndex: t,
+            counter: targetRec.counter,
+            prevOtp: prevRec.otp,
+            targetOtp: targetRec.otp,
+            targetDigits,
+            rawFeatures: Float64Array.from(feats)
+          });
+        }
+
+        const total = samples.length;
+        const nTrain = Math.floor(total * (splitRatios.tr / 100));
+        const nVal = Math.floor(total * (splitRatios.va / 100));
+        const nTest = total - nTrain - nVal;
+
+        if (nTrain < 15 || nVal < 5 || nTest < 5) {
+          throw new Error(`Split partitions too small (Train=${nTrain}, Val=${nVal}, Test=${nTest}). Collect more samples.`);
+        }
+
+        // Strict chronological split — NEVER shuffle across partitions
+        const train = samples.slice(0, nTrain);
+        const val = samples.slice(nTrain, nTrain + nVal);
+        const test = samples.slice(nTrain + nVal);
+
+        // Standardize features using ONLY training partition statistics (zero val/test leakage)
+        const dim = samples[0].rawFeatures.length;
+        const mean = new Float64Array(dim);
+        const std = new Float64Array(dim);
+
+        for (const s of train) {
+          for (let j = 0; j < dim; j++) mean[j] += s.rawFeatures[j];
+        }
+        for (let j = 0; j < dim; j++) mean[j] /= train.length;
+
+        for (const s of train) {
+          for (let j = 0; j < dim; j++) {
+            const diff = s.rawFeatures[j] - mean[j];
+            std[j] += diff * diff;
+          }
+        }
+        for (let j = 0; j < dim; j++) {
+          std[j] = Math.sqrt(std[j] / train.length);
+          if (std[j] < 1e-6) std[j] = 1.0;
+        }
+
+        const standardize = (arr) => {
+          for (const s of arr) {
+            const x = new Float32Array(dim);
+            for (let j = 0; j < dim; j++) {
+              x[j] = (s.rawFeatures[j] - mean[j]) / std[j];
+            }
+            s.x = x;
+          }
+        };
+
+        standardize(train);
+        standardize(val);
+        standardize(test);
+
+        return { train, val, test, dim, digits };
+      }
+
+      /* =========================================================================
+       * 4. TOP-5 BEAM SEARCH & EVALUATION METRICS
+       * ========================================================================= */
+
+      function topKFromDigitProbs(digitProbs, k = 5) {
+        // digitProbs: array of length D, each length 10 probabilities
+        const D = digitProbs.length;
+        const sorted = digitProbs.map((probs) => {
+          const items = [];
+          for (let c = 0; c < 10; c++) {
+            items.push({ digit: c, logP: Math.log(Math.max(probs[c], 1e-12)) });
+          }
+          items.sort((a, b) => b.logP - a.logP);
+          return items;
+        });
+
+        const initIdx = new Array(D).fill(0);
+        const scoreOf = (idxArr) => {
+          let s = 0;
+          for (let d = 0; d < D; d++) s += sorted[d][idxArr[d]].logP;
+          return s;
+        };
+
+        const visited = new Set([initIdx.join(',')]);
+        const pq = [{ idx: initIdx, score: scoreOf(initIdx) }];
+        const topOtps = [];
+
+        while (pq.length > 0 && topOtps.length < k) {
+          pq.sort((a, b) => b.score - a.score);
+          const best = pq.shift();
+          let otp = '';
+          for (let d = 0; d < D; d++) otp += String(sorted[d][best.idx[d]].digit);
+          topOtps.push(otp);
+
+          for (let d = 0; d < D; d++) {
+            if (best.idx[d] + 1 < 10) {
+              const nextIdx = best.idx.slice();
+              nextIdx[d] += 1;
+              const key = nextIdx.join(',');
+              if (!visited.has(key)) {
+                visited.add(key);
+                pq.push({ idx: nextIdx, score: scoreOf(nextIdx) });
+              }
+            }
+          }
+        }
+        return topOtps;
+      }
+
+      function evaluatePredictions(samples, predictions, digits, supportsTop5 = true) {
+        // predictions[i] = { predictedOtp, loss, digitProbs? , top5? }
+        let totalLoss = 0;
+        let exactMatches = 0;
+        let digitMatches = 0;
+        let top5Matches = 0;
+        const n = samples.length;
+
+        for (let i = 0; i < n; i++) {
+          const target = samples[i].targetOtp;
+          const pred = predictions[i];
+          totalLoss += pred.loss;
+          if (pred.predictedOtp === target) exactMatches++;
+          for (let d = 0; d < digits; d++) {
+            if (pred.predictedOtp[d] === target[d]) digitMatches++;
+          }
+          if (supportsTop5 && pred.top5 && pred.top5.includes(target)) {
+            top5Matches++;
+          }
+        }
+
+        return {
+          loss: totalLoss / n,
+          exactAcc: exactMatches / n,
+          perDigitAcc: digitMatches / (n * digits),
+          top5Acc: supportsTop5 ? top5Matches / n : null
+        };
+      }
+
+      /* =========================================================================
+       * 5. INDEPENDENT BASELINES (A: RANDOM, B: LAST-VALUE, C: FREQUENCY)
+       * ========================================================================= */
+
+      function runRandomBaseline(datasetSplit, digits) {
+        const uniformProbs = new Array(10).fill(0.1);
+        const uniformLoss = Math.log(10); // ~2.302585
+        const preds = [];
+        for (let i = 0; i < datasetSplit.length; i++) {
+          let otp = '';
+          for (let d = 0; d < digits; d++) otp += String(Math.floor(Math.random() * 10));
+          const cands = new Set([otp]);
+          while (cands.size < 5) {
+            let cand = '';
+            for (let d = 0; d < digits; d++) cand += String(Math.floor(Math.random() * 10));
+            cands.add(cand);
+          }
+          preds.push({
+            predictedOtp: otp,
+            loss: uniformLoss,
+            top5: Array.from(cands),
+            digitProbs: Array.from({ length: digits }, () => uniformProbs)
+          });
+        }
+        return { preds, metrics: evaluatePredictions(datasetSplit, preds, digits, true) };
+      }
+
+      function runLastValueBaseline(datasetSplit, digits) {
+        // Deterministic point prediction -> clipped cross-entropy for transparent comparison
+        const eps = 1e-4;
+        const pHit = 1 - 9 * eps;
+        const preds = [];
+        for (const s of datasetSplit) {
+          let loss = 0;
+          for (let d = 0; d < digits; d++) {
+            const hit = s.prevOtp[d] === s.targetOtp[d];
+            loss += -Math.log(hit ? pHit : eps);
+          }
+          preds.push({
+            predictedOtp: s.prevOtp,
+            loss: loss / digits,
+            top5: null
+          });
+        }
+        return { preds, metrics: evaluatePredictions(datasetSplit, preds, digits, false) };
+      }
+
+      function fitAndRunFrequencyBaseline(trainSplit, evalSplit, digits) {
+        // Learn ONLY from trainSplit
+        const counts = new Map();
+        const digitCounts = Array.from({ length: digits }, () => new Array(10).fill(0));
+        for (const s of trainSplit) {
+          counts.set(s.targetOtp, (counts.get(s.targetOtp) || 0) + 1);
+          for (let d = 0; d < digits; d++) {
+            digitCounts[d][s.targetDigits[d]]++;
+          }
+        }
+        const sortedOtps = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        const modeOtp = sortedOtps[0][0];
+        const top5Otps = sortedOtps.slice(0, 5).map((e) => e[0]);
+
+        // Empirical smoothed per-digit probabilities from training set
+        const digitProbs = digitCounts.map((arr) => {
+          const total = trainSplit.length + 10; // Laplace smoothing (+1)
+          return arr.map((c) => (c + 1) / total);
+        });
+
+        const preds = [];
+        for (const s of evalSplit) {
+          let loss = 0;
+          for (let d = 0; d < digits; d++) {
+            loss += -Math.log(Math.max(digitProbs[d][s.targetDigits[d]], 1e-12));
+          }
+          preds.push({
+            predictedOtp: modeOtp,
+            loss: loss / digits,
+            top5: top5Otps
+          });
+        }
+        return { preds, metrics: evaluatePredictions(evalSplit, preds, digits, true), modeOtp };
+      }
+
+      /* =========================================================================
+       * 6. NEURAL NETWORKS (D: LOGISTIC REGRESSION, E: MLP)
+       *    Supports TensorFlow.js (if loaded) + Native JS Float64 Mini-Batch Adam
+       * ========================================================================= */
+
+      class NativeMultiDigitNet {
+        constructor(inputDim, hiddenLayers, digits, lr) {
+          this.inputDim = inputDim;
+          this.digits = digits;
+          this.outputDim = digits * 10;
+          this.lr = lr;
+          this.sizes = [inputDim, ...hiddenLayers, this.outputDim];
+          this.weights = [];
+          this.biases = [];
+          this.mW = [];
+          this.vW = [];
+          this.mB = [];
+          this.vB = [];
+          this.t = 0;
+
+          for (let l = 0; l < this.sizes.length - 1; l++) {
+            const fanIn = this.sizes[l];
+            const fanOut = this.sizes[l + 1];
+            const isHidden = l < this.sizes.length - 2;
+            const scale = isHidden ? Math.sqrt(2.0 / fanIn) : Math.sqrt(1.0 / fanIn);
+            const W = new Float64Array(fanIn * fanOut);
+            for (let i = 0; i < W.length; i++) {
+              // Box-Muller approx / normal init
+              const u1 = Math.max(1e-12, Math.random());
+              const u2 = Math.random();
+              W[i] = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2) * scale;
+            }
+            this.weights.push(W);
+            this.biases.push(new Float64Array(fanOut));
+            this.mW.push(new Float64Array(fanIn * fanOut));
+            this.vW.push(new Float64Array(fanIn * fanOut));
+            this.mB.push(new Float64Array(fanOut));
+            this.vB.push(new Float64Array(fanOut));
+          }
+        }
+
+        forwardBatch(samples) {
+          const B = samples.length;
+          const L = this.weights.length;
+          const acts = [new Float64Array(B * this.inputDim)];
+          for (let b = 0; b < B; b++) {
+            acts[0].set(samples[b].x, b * this.inputDim);
+          }
+
+          for (let l = 0; l < L; l++) {
+            const inDim = this.sizes[l];
+            const outDim = this.sizes[l + 1];
+            const W = this.weights[l];
+            const bias = this.biases[l];
+            const prev = acts[l];
+            const out = new Float64Array(B * outDim);
+            const isHidden = l < L - 1;
+
+            for (let b = 0; b < B; b++) {
+              const inOff = b * inDim;
+              const outOff = b * outDim;
+              for (let j = 0; j < outDim; j++) {
+                let sum = bias[j];
+                for (let i = 0; i < inDim; i++) {
+                  sum += prev[inOff + i] * W[i * outDim + j];
+                }
+                out[outOff + j] = isHidden ? (sum > 0 ? sum : 0) : sum;
+              }
+            }
+            acts.push(out);
+          }
+          return acts;
+        }
+
+        trainBatch(samples) {
+          const B = samples.length;
+          const L = this.weights.length;
+          const D = this.digits;
+          const acts = this.forwardBatch(samples);
+          const logits = acts[L];
+
+          // Softmax per digit + cross-entropy gradient
+          const dZ = new Float64Array(B * this.outputDim);
+          let batchLoss = 0;
+          const scale = 1.0 / (B * D);
+
+          for (let b = 0; b < B; b++) {
+            const base = b * this.outputDim;
+            const targets = samples[b].targetDigits;
+            for (let d = 0; d < D; d++) {
+              const dOff = base + d * 10;
+              let maxLogit = -Infinity;
+              for (let c = 0; c < 10; c++) {
+                if (logits[dOff + c] > maxLogit) maxLogit = logits[dOff + c];
+              }
+              let sumExp = 0;
+              const exps = new Float64Array(10);
+              for (let c = 0; c < 10; c++) {
+                exps[c] = Math.exp(logits[dOff + c] - maxLogit);
+                sumExp += exps[c];
+              }
+              const y = targets[d];
+              for (let c = 0; c < 10; c++) {
+                const p = exps[c] / sumExp;
+                if (c === y) batchLoss += -Math.log(Math.max(p, 1e-12));
+                dZ[dOff + c] = (p - (c === y ? 1.0 : 0.0)) * scale;
+              }
+            }
+          }
+
+          // Backprop + Adam update
+          this.t += 1;
+          const beta1 = 0.9, beta2 = 0.999, eps = 1e-8;
+          const bc1 = 1 - Math.pow(beta1, this.t);
+          const bc2 = 1 - Math.pow(beta2, this.t);
+
+          let curGrad = dZ;
+          for (let l = L - 1; l >= 0; l--) {
+            const inDim = this.sizes[l];
+            const outDim = this.sizes[l + 1];
+            const prevAct = acts[l];
+            const W = this.weights[l];
+            const bias = this.biases[l];
+
+            const gradW = new Float64Array(inDim * outDim);
+            const gradB = new Float64Array(outDim);
+            const nextGrad = l > 0 ? new Float64Array(B * inDim) : null;
+
+            for (let b = 0; b < B; b++) {
+              const inOff = b * inDim;
+              const outOff = b * outDim;
+              for (let j = 0; j < outDim; j++) {
+                const g = curGrad[outOff + j];
+                gradB[j] += g;
+                for (let i = 0; i < inDim; i++) {
+                  gradW[i * outDim + j] += prevAct[inOff + i] * g;
+                  if (nextGrad) {
+                    nextGrad[inOff + i] += W[i * outDim + j] * g;
+                  }
+                }
+              }
+            }
+
+            if (nextGrad) {
+              // Apply ReLU derivative on prevAct (layer l input is activation of layer l-1)
+              for (let k = 0; k < nextGrad.length; k++) {
+                if (prevAct[k] <= 0) nextGrad[k] = 0;
+              }
+            }
+
+            // Adam step
+            const mW = this.mW[l], vW = this.vW[l], mB = this.mB[l], vB = this.vB[l];
+            for (let idx = 0; idx < W.length; idx++) {
+              const g = gradW[idx];
+              mW[idx] = beta1 * mW[idx] + (1 - beta1) * g;
+              vW[idx] = beta2 * vW[idx] + (1 - beta2) * g * g;
+              const mHat = mW[idx] / bc1;
+              const vHat = vW[idx] / bc2;
+              W[idx] -= (this.lr * mHat) / (Math.sqrt(vHat) + eps);
+            }
+            for (let j = 0; j < outDim; j++) {
+              const g = gradB[j];
+              mB[j] = beta1 * mB[j] + (1 - beta1) * g;
+              vB[j] = beta2 * vB[j] + (1 - beta2) * g * g;
+              const mHat = mB[j] / bc1;
+              const vHat = vB[j] / bc2;
+              bias[j] -= (this.lr * mHat) / (Math.sqrt(vHat) + eps);
+            }
+
+            curGrad = nextGrad;
+          }
+
+          return batchLoss / (B * D);
+        }
+
+        predictSplit(samples) {
+          const acts = this.forwardBatch(samples);
+          const logits = acts[this.weights.length];
+          const D = this.digits;
+          const preds = [];
+
+          for (let b = 0; b < samples.length; b++) {
+            const base = b * this.outputDim;
+            const targets = samples[b].targetDigits;
+            let sampleLoss = 0;
+            let otp = '';
+            const digitProbs = [];
+
+            for (let d = 0; d < D; d++) {
+              const dOff = base + d * 10;
+              let maxL = -Infinity;
+              for (let c = 0; c < 10; c++) if (logits[dOff + c] > maxL) maxL = logits[dOff + c];
+              let sumE = 0;
+              const probs = new Array(10);
+              let bestC = 0;
+              let bestP = -1;
+              for (let c = 0; c < 10; c++) {
+                probs[c] = Math.exp(logits[dOff + c] - maxL);
+                sumE += probs[c];
+              }
+              for (let c = 0; c < 10; c++) {
+                probs[c] /= sumE;
+                if (probs[c] > bestP) { bestP = probs[c]; bestC = c; }
+              }
+              sampleLoss += -Math.log(Math.max(probs[targets[d]], 1e-12));
+              otp += String(bestC);
+              digitProbs.push(probs);
+            }
+
+            preds.push({
+              predictedOtp: otp,
+              loss: sampleLoss / D,
+              top5: topKFromDigitProbs(digitProbs, 5),
+              digitProbs
+            });
+          }
+          return preds;
+        }
+      }
+
+      // TensorFlow.js wrapper using identical multi-head per-digit softmax cross-entropy
+      class TFMultiDigitNet {
+        constructor(inputDim, hiddenLayers, digits, lr) {
+          this.inputDim = inputDim;
+          this.digits = digits;
+          this.model = tf.sequential();
+          if (hiddenLayers.length === 0) {
+            this.model.add(tf.layers.dense({
+              inputShape: [inputDim],
+              units: digits * 10,
+              activation: 'linear',
+              kernelInitializer: 'glorotNormal'
+            }));
+          } else {
+            this.model.add(tf.layers.dense({
+              inputShape: [inputDim],
+              units: hiddenLayers[0],
+              activation: 'relu',
+              kernelInitializer: 'heNormal'
+            }));
+            for (let i = 1; i < hiddenLayers.length; i++) {
+              this.model.add(tf.layers.dense({
+                units: hiddenLayers[i],
+                activation: 'relu',
+                kernelInitializer: 'heNormal'
+              }));
+            }
+            this.model.add(tf.layers.dense({
+              units: digits * 10,
+              activation: 'linear',
+              kernelInitializer: 'glorotNormal'
+            }));
+          }
+          this.optimizer = tf.train.adam(lr);
+        }
+
+        trainBatch(samples) {
+          const B = samples.length;
+          const D = this.digits;
+          const xArr = new Float32Array(B * this.inputDim);
+          const yOneHot = new Float32Array(B * D * 10);
+
+          for (let b = 0; b < B; b++) {
+            xArr.set(samples[b].x, b * this.inputDim);
+            for (let d = 0; d < D; d++) {
+              const cls = samples[b].targetDigits[d];
+              yOneHot[(b * D + d) * 10 + cls] = 1.0;
+            }
+          }
+
+          let lossVal = 0;
+          tf.tidy(() => {
+            const xT = tf.tensor2d(xArr, [B, this.inputDim]);
+            const yT = tf.tensor2d(yOneHot, [B * D, 10]);
+            const cost = this.optimizer.minimize(() => {
+              const logits = this.model.apply(xT).reshape([B * D, 10]);
+              return tf.losses.softmaxCrossEntropy(yT, logits);
+            }, true);
+            lossVal = cost.dataSync()[0];
+          });
+          return lossVal;
+        }
+
+        predictSplit(samples) {
+          const B = samples.length;
+          const D = this.digits;
+          const xArr = new Float32Array(B * this.inputDim);
+          for (let b = 0; b < B; b++) xArr.set(samples[b].x, b * this.inputDim);
+
+          const probsFlat = tf.tidy(() => {
+            const xT = tf.tensor2d(xArr, [B, this.inputDim]);
+            const logits = this.model.apply(xT).reshape([B * D, 10]);
+            return tf.softmax(logits, -1).dataSync();
+          });
+
+          const preds = [];
+          for (let b = 0; b < B; b++) {
+            let sampleLoss = 0;
+            let otp = '';
+            const digitProbs = [];
+            for (let d = 0; d < D; d++) {
+              const off = (b * D + d) * 10;
+              const probs = Array.from(probsFlat.slice(off, off + 10));
+              let bestC = 0, bestP = -1;
+              for (let c = 0; c < 10; c++) {
+                if (probs[c] > bestP) { bestP = probs[c]; bestC = c; }
+              }
+              sampleLoss += -Math.log(Math.max(probs[samples[b].targetDigits[d]], 1e-12));
+              otp += String(bestC);
+              digitProbs.push(probs);
+            }
+            preds.push({
+              predictedOtp: otp,
+              loss: sampleLoss / D,
+              top5: topKFromDigitProbs(digitProbs, 5),
+              digitProbs
+            });
+          }
+          return preds;
+        }
+
+        dispose() {
+          this.model.dispose();
+          this.optimizer.dispose();
+        }
+      }
+
+      async function trainNeuralModel({
+        name, dataPack, hiddenLayers, lr, batchSize, epochs, useTF, onEpochEnd
+      }) {
+        const net = useTF
+          ? new TFMultiDigitNet(dataPack.dim, hiddenLayers, dataPack.digits, lr)
+          : new NativeMultiDigitNet(dataPack.dim, hiddenLayers, dataPack.digits, lr);
+
+        const history = [];
+        const trainArr = dataPack.train;
+        const indices = Array.from({ length: trainArr.length }, (_, i) => i);
+
+        try {
+          for (let ep = 1; ep <= epochs; ep++) {
+            if (mlState.abortRequested) break;
+
+            // Shuffle indices WITHIN training partition only (never crosses into val or test)
+            for (let i = indices.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              const tmp = indices[i]; indices[i] = indices[j]; indices[j] = tmp;
+            }
+
+            let epochLoss = 0;
+            let batchCount = 0;
+            for (let start = 0; start < indices.length; start += batchSize) {
+              const batch = [];
+              const end = Math.min(start + batchSize, indices.length);
+              for (let k = start; k < end; k++) batch.push(trainArr[indices[k]]);
+              epochLoss += net.trainBatch(batch);
+              batchCount++;
+            }
+
+            const trainPreds = net.predictSplit(dataPack.train);
+            const valPreds = net.predictSplit(dataPack.val);
+            const trainMetrics = evaluatePredictions(dataPack.train, trainPreds, dataPack.digits, true);
+            const valMetrics = evaluatePredictions(dataPack.val, valPreds, dataPack.digits, true);
+
+            history.push({
+              epoch: ep,
+              batchLoss: epochLoss / batchCount,
+              trainLoss: trainMetrics.loss,
+              valLoss: valMetrics.loss,
+              trainDigitAcc: trainMetrics.perDigitAcc,
+              valDigitAcc: valMetrics.perDigitAcc
+            });
+
+            if (onEpochEnd) onEpochEnd(ep, epochs, history);
+            // Yield to browser event loop so loss curves animate smoothly
+            await new Promise((r) => setTimeout(r, 0));
+          }
+
+          const trainPreds = net.predictSplit(dataPack.train);
+          const valPreds = net.predictSplit(dataPack.val);
+          const testPreds = net.predictSplit(dataPack.test);
+
+          return {
+            name,
+            history,
+            trainMetrics: evaluatePredictions(dataPack.train, trainPreds, dataPack.digits, true),
+            valMetrics: evaluatePredictions(dataPack.val, valPreds, dataPack.digits, true),
+            testMetrics: evaluatePredictions(dataPack.test, testPreds, dataPack.digits, true),
+            testPreds
+          };
+        } finally {
+          if (useTF && net.dispose) net.dispose();
+        }
+      }
+
+      /* =========================================================================
+       * 7. TRAINING ORCHESTRATOR & AUTOMATED SCIENTIFIC DIAGNOSTICS
+       * ========================================================================= */
+
+      function parseHiddenLayers(str) {
+        const parts = str.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n));
+        if (parts.length === 0) throw new Error('Enter at least one hidden layer neuron count (e.g. "64, 32").');
+        for (const n of parts) {
+          if (n < 1 || n > 512 || !Number.isInteger(n)) {
+            throw new Error('Hidden layer neurons must be integers between 1 and 512.');
+          }
+        }
+        return parts;
+      }
+
+      async function startTrainingWorkflow() {
+        if (mlState.isTraining) return;
+        clearAlert('mlAlert');
+
+        try {
+          const w = simState.config ? simState.config.historyWindow : Number(el('historyWindowInput').value);
+          const digits = simState.config ? simState.config.digits : Number(el('otpDigitsInput').value);
+          const ratios = getSplitRatios();
+          const dataPack = buildCausalDataset(simState.dataset, w, digits, ratios);
+
+          const mode = el('modelSelectInput').value;
+          const hiddenLayers = parseHiddenLayers(el('mlpArchInput').value);
+          const lr = Number(el('learningRateInput').value);
+          const batchSize = Math.floor(Number(el('batchSizeInput').value));
+          const epochs = Math.floor(Number(el('epochsInput').value));
+          const enginePref = el('enginePrefInput').value;
+          const useTF = enginePref === 'auto' && typeof window.tf !== 'undefined';
+
+          if (!Number.isFinite(lr) || lr <= 0 || lr > 1) throw new Error('Learning rate must be in (0, 1].');
+          if (!Number.isFinite(batchSize) || batchSize < 1) throw new Error('Batch size must be >= 1.');
+          if (!Number.isFinite(epochs) || epochs < 1) throw new Error('Epochs must be >= 1.');
+
+          mlState.isTraining = true;
+          mlState.abortRequested = false;
+          el('trainBtn').disabled = true;
+          el('abortTrainBtn').disabled = false;
+          el('mlFeatureDimDisplay').textContent = `${dataPack.dim} features`;
+          el('mlSplitCountsDisplay').textContent = `${dataPack.train.length} / ${dataPack.val.length} / ${dataPack.test.length}`;
+
+          const tStart = performance.now();
+          const results = [];
+          const testPredsByModel = {};
+
+          // 1. Random Guess Baseline
+          const randTrain = runRandomBaseline(dataPack.train, digits);
+          const randVal = runRandomBaseline(dataPack.val, digits);
+          const randTest = runRandomBaseline(dataPack.test, digits);
+          results.push({
+            name: 'A. Random Guess Baseline',
+            trainMetrics: randTrain.metrics,
+            valMetrics: randVal.metrics,
+            testMetrics: randTest.metrics
+          });
+          testPredsByModel['A. Random Guess Baseline'] = randTest.preds;
+
+          // 2. Last-Value Baseline
+          const lvTrain = runLastValueBaseline(dataPack.train, digits);
+          const lvVal = runLastValueBaseline(dataPack.val, digits);
+          const lvTest = runLastValueBaseline(dataPack.test, digits);
+          results.push({
+            name: 'B. Last-Value Baseline',
+            trainMetrics: lvTrain.metrics,
+            valMetrics: lvVal.metrics,
+            testMetrics: lvTest.metrics
+          });
+          testPredsByModel['B. Last-Value Baseline'] = lvTest.preds;
+
+          // 3. Frequency Baseline (fit ONLY on training split)
+          const fqTrain = fitAndRunFrequencyBaseline(dataPack.train, dataPack.train, digits);
+          const fqVal = fitAndRunFrequencyBaseline(dataPack.train, dataPack.val, digits);
+          const fqTest = fitAndRunFrequencyBaseline(dataPack.train, dataPack.test, digits);
+          results.push({
+            name: `C. Frequency Baseline (Mode ${fqTrain.modeOtp})`,
+            trainMetrics: fqTrain.metrics,
+            valMetrics: fqVal.metrics,
+            testMetrics: fqTest.metrics
+          });
+          testPredsByModel['C. Frequency Baseline'] = fqTest.preds;
+
+          const runLogReg = mode === 'all' || mode === 'logreg';
+          const runMLP = mode === 'all' || mode === 'mlp';
+          const totalModels = (runLogReg ? 1 : 0) + (runMLP ? 1 : 0);
+          let completedModels = 0;
+
+          if (runLogReg && !mlState.abortRequested) {
+            const logRegRes = await trainNeuralModel({
+              name: 'D. Logistic Regression',
+              dataPack,
+              hiddenLayers: [],
+              lr,
+              batchSize,
+              epochs,
+              useTF,
+              onEpochEnd: (ep, totalEp, hist) => {
+                el('mlEpochDisplay').textContent = `LogReg: ${ep}/${totalEp}`;
+                const overallPct = ((completedModels + ep / totalEp) / totalModels) * 100;
+                el('mlProgressBar').style.width = `${overallPct.toFixed(1)}%`;
+                el('mlProgressPct').textContent = `${overallPct.toFixed(0)}%`;
+                el('mlDurationDisplay').textContent = `${((performance.now() - tStart) / 1000).toFixed(2)} s`;
+                mlState.lastLossHistory = hist;
+                drawLossChart(hist, 'Logistic Regression');
+              }
+            });
+            completedModels++;
+            results.push(logRegRes);
+            testPredsByModel['D. Logistic Regression'] = logRegRes.testPreds;
+          }
+
+          if (runMLP && !mlState.abortRequested) {
+            const mlpRes = await trainNeuralModel({
+              name: `E. MLP [${hiddenLayers.join(', ')}]`,
+              dataPack,
+              hiddenLayers,
+              lr,
+              batchSize,
+              epochs,
+              useTF,
+              onEpochEnd: (ep, totalEp, hist) => {
+                el('mlEpochDisplay').textContent = `MLP: ${ep}/${totalEp}`;
+                const overallPct = ((completedModels + ep / totalEp) / totalModels) * 100;
+                el('mlProgressBar').style.width = `${overallPct.toFixed(1)}%`;
+                el('mlProgressPct').textContent = `${overallPct.toFixed(0)}%`;
+                el('mlDurationDisplay').textContent = `${((performance.now() - tStart) / 1000).toFixed(2)} s`;
+                mlState.lastLossHistory = hist;
+                drawLossChart(hist, `MLP [${hiddenLayers.join(', ')}]`);
+              }
+            });
+            completedModels++;
+            results.push(mlpRes);
+            testPredsByModel['E. MLP'] = mlpRes.testPreds;
+          }
+
+          if (totalModels === 0) {
+            el('mlEpochDisplay').textContent = 'Baselines Only';
+            el('mlProgressBar').style.width = '100%';
+            el('mlProgressPct').textContent = '100%';
+            drawLossChart([], 'Baselines Only');
+          }
+
+          const totalDurationSec = (performance.now() - tStart) / 1000;
+          el('mlDurationDisplay').textContent = `${totalDurationSec.toFixed(2)} s`;
+          el('evalSummaryBadge').textContent = `${useTF ? 'TF.js' : 'Native JS'} | ${dataPack.test.length} test samples`;
+
+          mlState.results = results;
+          mlState.lastEvalPack = { dataPack, testPredsByModel };
+
+          renderEvaluationTable(results);
+          drawComparisonChart(results);
+          updateScientificVerdict(results, digits);
+
+          // Enable causal step inspector
+          el('inspectIndexInput').disabled = false;
+          el('inspectIndexInput').max = dataPack.test.length - 1;
+          el('inspectIndexInput').value = 0;
+          el('inspectBtn').disabled = false;
+          inspectTestSample(0);
+        } catch (err) {
+          showAlert('mlAlert', err.message, 'error');
+        } finally {
+          mlState.isTraining = false;
+          el('trainBtn').disabled = false;
+          el('abortTrainBtn').disabled = true;
+        }
+      }
+
+      function renderEvaluationTable(results) {
+        const tbody = el('evalTableBody');
+        const pct = (v) => v === null || v === undefined ? 'N/A' : `${(v * 100).toFixed(2)}%`;
+        const pctExact = (v) => v === null || v === undefined ? 'N/A' : `${(v * 100).toFixed(4)}%`;
+        const fmtL = (v) => Number.isFinite(v) ? v.toFixed(4) : '—';
+
+        tbody.innerHTML = results.map((r) => `
+          <tr>
+            <td style="font-family: var(--font-sans); font-weight: 600; color: #f8fafc;">${r.name}</td>
+            <td>${fmtL(r.trainMetrics.loss)}</td>
+            <td>${fmtL(r.valMetrics.loss)}</td>
+            <td class="text-cyan">${fmtL(r.testMetrics.loss)}</td>
+            <td>${pctExact(r.testMetrics.exactAcc)}</td>
+            <td>${pct(r.trainMetrics.perDigitAcc)} / ${pct(r.valMetrics.perDigitAcc)} / <strong class="text-emerald">${pct(r.testMetrics.perDigitAcc)}</strong></td>
+            <td>${pctExact(r.testMetrics.top5Acc)}</td>
+          </tr>
+        `).join('');
+      }
+
+      function inspectTestSample(idx) {
+        if (!mlState.lastEvalPack) return;
+        const { dataPack, testPredsByModel } = mlState.lastEvalPack;
+        if (idx < 0 || idx >= dataPack.test.length) return;
+        const s = dataPack.test[idx];
+
+        let lines = [];
+        lines.push(`Test Sample #${idx} | Target Counter: ${s.counter} | Previous OTP (known before counter): ${s.prevOtp}`);
+        lines.push(`Causal Input Vector (${dataPack.dim} standardized features): [${Array.from(s.x.slice(0, 6)).map((v) => v.toFixed(3)).join(', ')}, ...]`);
+        lines.push('--- Pre-Reveal Predictions ---');
+        for (const [modelName, preds] of Object.entries(testPredsByModel)) {
+          const p = preds[idx];
+          const top5Str = p.top5 ? ` | Top-5: [${p.top5.join(', ')}]` : '';
+          lines.push(`${modelName.padEnd(28, ' ')} -> Pred: ${p.predictedOtp}${top5Str}`);
+        }
+        lines.push('--- Target Revealed Post-Prediction ---');
+        lines.push(`Ground-Truth Target OTP: ${s.targetOtp}`);
+        el('inspectorOutput').textContent = lines.join('\n');
+      }
+
+      function updateScientificVerdict(results, digits) {
+        const badge = el('verdictBadge');
+        const text = el('verdictText');
+        const mlp = results.find((r) => r.name.startsWith('E.')) || results.find((r) => r.name.startsWith('D.'));
+        const rand = results.find((r) => r.name.startsWith('A.'));
+
+        if (!mlp) {
+          badge.textContent = 'Baselines Evaluated';
+          badge.className = 'badge cyan';
+          text.textContent = `Baselines evaluated on ${digits}-digit OTPs. Train Logistic Regression or MLP to compare learned models against random chance (10.00% per-digit).`;
+          return;
+        }
+
+        const trainAcc = mlp.trainMetrics.perDigitAcc;
+        const testAcc = mlp.testMetrics.perDigitAcc;
+        const trainLoss = mlp.trainMetrics.loss;
+        const testLoss = mlp.testMetrics.loss;
+        const randomChance = 0.10;
+        const overfitGap = trainAcc - testAcc;
+
+        if (overfitGap > 0.04 && testAcc <= randomChance + 0.025) {
+          badge.textContent = 'Memorization / Overfitting Detected';
+          badge.className = 'badge warn';
+          text.innerHTML = `<strong>Diagnosis: Memorization without Generalization.</strong> ${mlp.name} achieved <strong>${(trainAcc * 100).toFixed(2)}%</strong> training per-digit accuracy (loss ${trainLoss.toFixed(4)}), but dropped to <strong>${(testAcc * 100).toFixed(2)}%</strong> on unseen test counters (loss ${testLoss.toFixed(4)}), matching the random baseline (${(rand.testMetrics.perDigitAcc * 100).toFixed(2)}%). The network memorized historical training noise and <strong>did not</strong> discover the HMAC secret key.`;
+        } else if (testAcc > randomChance + 0.05 && testLoss < Math.log(10) - 0.15) {
+          badge.textContent = 'Non-Random Signal Observed';
+          badge.className = 'badge emerald';
+          text.innerHTML = `<strong>Diagnosis: Above-Chance Test Performance.</strong> ${mlp.name} reached ${(testAcc * 100).toFixed(2)}% test per-digit accuracy (test loss ${testLoss.toFixed(4)} vs ln(10)=2.3026). Verify sample size and check for accidental small-sample variance before concluding predictability.`;
+        } else {
+          badge.textContent = 'Statistically Random Output Confirmed';
+          badge.className = 'badge emerald';
+          text.innerHTML = `<strong>Diagnosis: Cryptographic Pseudorandomness Confirmed.</strong> ${mlp.name} scored <strong>${(testAcc * 100).toFixed(2)}%</strong> per-digit accuracy on unseen test counters (test loss <strong>${testLoss.toFixed(4)}</strong> vs theoretical random ln(10)=2.3026), indistinguishable from uniform random guessing (${(rand.testMetrics.perDigitAcc * 100).toFixed(2)}%). HMAC-based OTP outputs cannot be predicted from historical counter-OTP sequences.`;
+        }
+      }
+
+      /* =========================================================================
+       * 8. HIGH-DPI CANVAS CHARTS (TELEMETRY, LOSS CURVE, MODEL COMPARISON)
+       * ========================================================================= */
+
+      function prepCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, rect.width || canvas.parentElement.clientWidth - 20);
+        const h = Number(canvas.getAttribute('height')) || 180;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        return { ctx, w, h };
+      }
+
+      function drawTelemetryChart() {
+        const canvas = el('telemetryCanvas');
+        const { ctx, w, h } = prepCanvas(canvas);
+        const pad = { l: 38, r: 16, t: 14, b: 24 };
+        const splitX = Math.floor(w * 0.62);
+
+        // Left side: Normalized recent OTP values (last 100)
+        const leftW = splitX - pad.l - 16;
+        const plotH = h - pad.t - pad.b;
+
+        ctx.strokeStyle = '#243454';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.l, pad.t, leftW, plotH);
+
+        const data = simState.dataset;
+        const digits = simState.config ? simState.config.digits : 6;
+        const space = Math.pow(10, digits);
+        const slice = data.slice(-100);
+
+        if (slice.length > 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 1.2;
+          slice.forEach((r, idx) => {
+            const x = pad.l + (idx / (slice.length - 1)) * leftW;
+            const y = pad.t + (1 - r.otpNum / space) * plotH;
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+
+          ctx.fillStyle = '#38bdf8';
+          slice.forEach((r, idx) => {
+            const x = pad.l + (idx / (slice.length - 1)) * leftW;
+            const y = pad.t + (1 - r.otpNum / space) * plotH;
+            ctx.beginPath();
+            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('Awaiting OTP stream...', pad.l + 12, pad.t + plotH / 2);
+        }
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px monospace';
+        ctx.fillText('1.0', 8, pad.t + 8);
+        ctx.fillText('0.0', 8, pad.t + plotH);
+        ctx.fillText(`Latest ${slice.length} OTPs`, pad.l, h - 6);
+
+        // Right side: Digit frequency histogram (0..9)
+        const histX = splitX + 12;
+        const histW = w - histX - pad.r;
+        ctx.strokeStyle = '#243454';
+        ctx.strokeRect(histX, pad.t, histW, plotH);
+
+        const totalDigits = simState.digitCounts.reduce((a, b) => a + b, 0);
+        if (totalDigits > 0) {
+          const maxCount = Math.max(...simState.digitCounts, totalDigits / 10 * 1.25);
+          const barW = histW / 10;
+          // Expected uniform line
+          const expY = pad.t + (1 - (totalDigits / 10) / maxCount) * plotH;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(histX, expY);
+          ctx.lineTo(histX + histW, expY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          for (let d = 0; d < 10; d++) {
+            const barH = (simState.digitCounts[d] / maxCount) * plotH;
+            ctx.fillStyle = '#818cf8';
+            ctx.fillRect(histX + d * barW + 3, pad.t + plotH - barH, Math.max(4, barW - 6), barH);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText(String(d), histX + d * barW + barW / 2 - 3, h - 6);
+          }
+        } else {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('Digit 0-9 Uniformity', histX + 10, pad.t + plotH / 2);
+        }
+      }
+
+      function drawLossChart(history, title) {
+        const canvas = el('lossChartCanvas');
+        const { ctx, w, h } = prepCanvas(canvas);
+        const pad = { l: 44, r: 16, t: 20, b: 28 };
+        const plotW = w - pad.l - pad.r;
+        const plotH = h - pad.t - pad.b;
+
+        ctx.strokeStyle = '#243454';
+        ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+        const ln10 = Math.log(10);
+        const losses = history.flatMap((pt) => [pt.trainLoss, pt.valLoss]).concat([ln10]);
+        const minL = Math.max(0, Math.min(...losses) - 0.15);
+        const maxL = Math.max(...losses) + 0.15;
+
+        const yFor = (val) => pad.t + (1 - (val - minL) / Math.max(1e-6, maxL - minL)) * plotH;
+
+        // Reference line: Random Chance ln(10)
+        const yRand = yFor(ln10);
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, yRand);
+        ctx.lineTo(pad.l + plotW, yRand);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '10px monospace';
+        ctx.fillText('ln(10)=2.30', pad.l + 4, Math.max(pad.t + 10, yRand - 4));
+
+        if (history.length > 0) {
+          const drawSeries = (key, color) => {
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            history.forEach((pt, idx) => {
+              const x = history.length === 1
+                ? pad.l + plotW / 2
+                : pad.l + (idx / (history.length - 1)) * plotW;
+              const y = yFor(pt[key]);
+              if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          };
+          drawSeries('trainLoss', '#38bdf8');
+          drawSeries('valLoss', '#fb7185');
+        } else {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('Loss curve updates live during neural training...', pad.l + 14, pad.t + plotH / 2);
+        }
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px monospace';
+        ctx.fillText(maxL.toFixed(2), 4, pad.t + 8);
+        ctx.fillText(minL.toFixed(2), 4, pad.t + plotH);
+        ctx.fillText(`Model: ${title}`, pad.l, h - 8);
+
+        // Legend
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('— Train', w - 120, 13);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillText('— Val', w - 58, 13);
+      }
+
+      function drawComparisonChart(results) {
+        const canvas = el('comparisonChartCanvas');
+        const { ctx, w, h } = prepCanvas(canvas);
+        const pad = { l: 40, r: 14, t: 22, b: 36 };
+        const plotW = w - pad.l - pad.r;
+        const plotH = h - pad.t - pad.b;
+
+        ctx.strokeStyle = '#243454';
+        ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+        if (!results || results.length === 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('Model comparison bars appear after evaluation...', pad.l + 14, pad.t + plotH / 2);
+          return;
+        }
+
+        const n = results.length;
+        const groupW = plotW / n;
+        const maxAcc = Math.max(25, ...results.map((r) => r.testMetrics.perDigitAcc * 100 * 1.2));
+        const maxLoss = Math.max(3.0, ...results.map((r) => r.testMetrics.loss * 1.15));
+
+        // 10% random reference line
+        const y10 = pad.t + (1 - 10 / maxAcc) * plotH;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y10);
+        ctx.lineTo(pad.l + plotW, y10);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        results.forEach((r, idx) => {
+          const cx = pad.l + idx * groupW;
+          const barW = Math.min(24, (groupW - 14) / 2);
+          const accPct = r.testMetrics.perDigitAcc * 100;
+          const lossVal = r.testMetrics.loss;
+
+          const hAcc = (accPct / maxAcc) * plotH;
+          const hLoss = (lossVal / maxLoss) * plotH;
+
+          // Bar 1: Per-Digit Acc %
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(cx + 6, pad.t + plotH - hAcc, barW, hAcc);
+
+          // Bar 2: Test Loss
+          ctx.fillStyle = '#818cf8';
+          ctx.fillRect(cx + 8 + barW, pad.t + plotH - hLoss, barW, hLoss);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '9px monospace';
+          ctx.fillText(`${accPct.toFixed(1)}%`, cx + 4, pad.t + plotH - hAcc - 4);
+          const shortLabel = r.name.split('.')[0] + '. ' + r.name.split(' ')[1].slice(0, 6);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(shortLabel, cx + 4, h - 10);
+        });
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = '10px monospace';
+        ctx.fillText('■ DigitAcc%', w - 165, 13);
+        ctx.fillStyle = '#818cf8';
+        ctx.fillText('■ TestLoss', w - 82, 13);
+      }
+
+      /* =========================================================================
+       * 9. EVENT WIRING & INITIALIZATION
+       * ========================================================================= */
+
+      function init() {
+        // Detect TensorFlow.js & Web Crypto availability
+        const tfReady = typeof window.tf !== 'undefined';
+        el('computeBackendBadge').textContent = tfReady
+          ? `Compute: TensorFlow.js ${window.tf.version?.tfjs || ''}`
+          : 'Compute: Native JS Fallback (Offline)';
+
+        el('cryptoBackendBadge').textContent = (window.crypto && window.crypto.subtle)
+          ? 'Crypto: WebCrypto Ready'
+          : 'Crypto: Pure-JS HMAC Ready';
+
+        el('genSecretBtn').addEventListener('click', () => {
+          el('secretInput').value = generateRandomBase32(16);
+        });
+
+        el('startSimBtn').addEventListener('click', startSimulation);
+        el('pauseSimBtn').addEventListener('click', togglePauseResume);
+        el('stopSimBtn').addEventListener('click', () => finishSimulation('stopped'));
+        el('resetSimBtn').addEventListener('click', resetSimulation);
+        el('exportCsvBtn').addEventListener('click', () => exportDataset('csv'));
+        el('exportJsonBtn').addEventListener('click', () => exportDataset('json'));
+
+        ['samplingIntervalInput', 'accelInput', 'simPeriodInput'].forEach((id) => {
+          el(id).addEventListener('input', updateExpectedRateNote);
+        });
+        ['splitTrainInput', 'splitValInput', 'splitTestInput', 'historyWindowInput'].forEach((id) => {
+          el(id).addEventListener('input', updateSplitPreview);
+        });
+
+        el('trainBtn').addEventListener('click', startTrainingWorkflow);
+        el('abortTrainBtn').addEventListener('click', () => { mlState.abortRequested = true; });
+        el('inspectBtn').addEventListener('click', () => {
+          inspectTestSample(Number(el('inspectIndexInput').value));
+        });
+
+        window.addEventListener('resize', () => {
+          drawTelemetryChart();
+          drawLossChart(mlState.lastLossHistory, 'Latest Run');
+          drawComparisonChart(mlState.results);
+        });
+
+        updateExpectedRateNote();
+        updateSplitPreview();
+        drawTelemetryChart();
+        drawLossChart([], 'None');
+        drawComparisonChart([]);
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
